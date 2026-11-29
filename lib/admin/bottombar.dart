@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'dash_admin.dart';
 import 'data_alumni.dart';
 import 'profil_admin.dart'; 
+import 'laporan.dart';
 
 class Bottombar extends StatefulWidget {
   final int selectedIndex;
@@ -71,7 +72,7 @@ class _NavigasiAdminState extends State<NavigasiAdmin> {
         });
       },
     ),
-    const Center(child: Text('Halaman Laporan')),
+    const Laporan(),
     const ProfilAdmin(), 
   ];
 

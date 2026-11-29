@@ -1,18 +1,14 @@
-import 'dart:io';
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../grafik/grafikperkembangan.dart';
 
 class DashAdmin extends StatefulWidget {
-  const DashAdmin({ Key? key }) : super(key: key);
+  const DashAdmin({super.key});
 
   @override
-  _DashAdminState createState() => _DashAdminState();
-  }
-
-
+  State<DashAdmin> createState() => _DashAdminState();
+}
 
 class _DashAdminState extends State<DashAdmin> {
   final supabase = Supabase.instance.client;
@@ -25,74 +21,92 @@ class _DashAdminState extends State<DashAdmin> {
     _statistikFuture = _ambilStatistik();
   }
 
-  //mengambil jumlah alumni
+  // Mengambil statistik dashboard
   Future<Map<String, int>> _ambilStatistik() async {
-    //hitung semua akun alumni
+final guruData = await supabase
+    .from('guru')
+    .select('NIP');
+
     final totalData = await supabase
-      .from('user')
-      .select('id_user');
+        .from('user')
+        .select('id_user');
 
-    //hitung yang sudah isi tracer
     final alumniData = await supabase
-      .from('alumni')
-      .select('id_user');
+        .from('alumni')
+        .select('id_user');
 
-    final int total = totalData.length;
-    final int sudah = alumniData.length;
-    final int belum = total - sudah;
+    final total = totalData.length;
+    final sudah = alumniData.length;
+    final belum = total > sudah ? total - sudah : 0;
 
     final bekerjaData = await supabase
-    .from('alumni')
-    .select('id_user')
-    .eq('status_aktif', 'Bekerja');
+        .from('alumni')
+        .select('id_user')
+        .eq('status_aktif', 'Bekerja');
 
     final kuliahData = await supabase
-    .from('alumni')
-    .select('id_user')
-    .eq('status_aktif', 'Kuliah');
+        .from('alumni')
+        .select('id_user')
+        .eq('status_aktif', 'Kuliah');
 
     final wirausahaData = await supabase
-    .from('alumni')
-    .select('id_user')
-    .eq('status_aktif', 'Wirausaha');
+        .from('alumni')
+        .select('id_user')
+        .eq('status_aktif', 'Wirausaha');
 
     final lainnyaData = await supabase
-    .from('alumni')
-    .select('id_user')
-    .eq('status_aktif', 'Lainnya');
-    
+        .from('alumni')
+        .select('id_user')
+        .eq('status_aktif', 'Lainnya');
+
     return {
+      'guru': guruData.length,
       'total': total,
-      'sudah': sudah, 
+      'sudah': sudah,
       'belum': belum,
       'bekerja': bekerjaData.length,
       'kuliah': kuliahData.length,
       'wirausaha': wirausahaData.length,
       'lainnya': lainnyaData.length,
     };
-
-
   }
 
+  // Statistik utama
   Widget _statistikItem(String judul, int jumlah) {
     return Column(
       children: [
-        Text(judul, textAlign: TextAlign.center,
-        style: const TextStyle(fontSize: 15, color: Colors.white, fontWeight: FontWeight.bold),
+        Text(
+          judul,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 13,
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+          ),
         ),
-        const SizedBox(height: 8,),
-        Text('$jumlah',
-        style: const TextStyle(
-          fontSize: 23,
-          fontWeight: FontWeight.bold,
-          color: Colors.white,
+        const SizedBox(height: 8),
+        Text(
+          '$jumlah',
+          style: const TextStyle(
+            fontSize: 23,
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+          ),
         ),
-       ),
       ],
     );
   }
 
-  //method kartu status
+  // Garis pemisah
+  Widget _garisPemisah() {
+    return Container(
+      width: 1,
+      height: 55,
+      color: Colors.white54,
+    );
+  }
+
+  // Kartu status
   Widget _kartuStatus(
     IconData icon,
     int jumlah,
@@ -138,23 +152,22 @@ class _DashAdminState extends State<DashAdmin> {
     );
   }
 
-
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-        child: Padding(
-        padding: const EdgeInsets.all(16.0),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            //header halo admin
+            // Header
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    const Text(
                       'Halo Admin',
                       style: TextStyle(
                         fontSize: 18,
@@ -164,15 +177,17 @@ class _DashAdminState extends State<DashAdmin> {
                     ),
                     const Text(
                       'Selamat datang di halaman admin',
-                      style: TextStyle(fontSize: 11, color: Colors.grey),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.grey,
+                      ),
                     ),
                   ],
                 ),
-                //Icon Notif
                 Container(
                   width: 38,
                   height: 38,
-                  decoration: BoxDecoration(
+                  decoration: const BoxDecoration(
                     color: Color(0xFF28527A),
                     shape: BoxShape.circle,
                   ),
@@ -184,13 +199,15 @@ class _DashAdminState extends State<DashAdmin> {
                 ),
               ],
             ),
+
             const SizedBox(height: 25),
 
-            //kartu total alumni, belum mengisi, sudah mengisi
+            // Statistik
             FutureBuilder<Map<String, int>>(
               future: _statistikFuture,
               builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
+                if (snapshot.connectionState ==
+                    ConnectionState.waiting) {
                   return const Center(
                     child: CircularProgressIndicator(),
                   );
@@ -202,16 +219,17 @@ class _DashAdminState extends State<DashAdmin> {
                   );
                 }
 
-                if (!snapshot.hasData || snapshot.data == null) {
+                if (!snapshot.hasData) {
                   return const Text('Data tidak ditemukan');
                 }
+
                 final data = snapshot.data!;
 
                 return Column(
                   children: [
-                    // Kartu total alumni
+                    // Kartu statistik utama
                     Container(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: const Color(0xFF28527A),
                         borderRadius: BorderRadius.circular(15),
@@ -219,51 +237,30 @@ class _DashAdminState extends State<DashAdmin> {
                       child: Row(
                         children: [
                           Expanded(
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: _statistikItem(
-                                    'Total Alumni',
-                                    data['total']!,
-                                  ),
-                                ),
-                                Container(
-                                  width: 1,
-                                  height: 55,
-                                  color: Colors.white54,
-                                ),
-                                Expanded(
-                                  child: _statistikItem(
-                                    'Sudah Mengisi',
-                                    data['sudah']!,
-                                  ),
-                                ),
-                                Container(
-                                  width: 1,
-                                  height: 55,
-                                  color: Colors.white54,
-                                ),
-                                Expanded(
-                                  child: _statistikItem(
-                                    'Belum Mengisi',
-                                    data['belum']!,
-                                  ),
-                                ),
-                              ],
+                            child: _statistikItem(
+                              'Total Guru',
+                              data['guru']!,
                             ),
                           ),
-                          const SizedBox(width: 12),
-                          Container(
-                            width: 65,
-                            height: 65,
-                            decoration: BoxDecoration(
-                              color: Colors.white24,
-                              borderRadius: BorderRadius.circular(15),
+                          _garisPemisah(),
+                          Expanded(
+                            child: _statistikItem(
+                              'Total Alumni',
+                              data['total']!,
                             ),
-                            child: const Icon(
-                              Icons.people,
-                              color: Colors.white,
-                              size: 35,
+                          ),
+                          _garisPemisah(),
+                          Expanded(
+                            child: _statistikItem(
+                              'Sudah Mengisi',
+                              data['sudah']!,
+                            ),
+                          ),
+                          _garisPemisah(),
+                          Expanded(
+                            child: _statistikItem(
+                              'Belum Mengisi',
+                              data['belum']!,
                             ),
                           ),
                         ],
@@ -272,7 +269,7 @@ class _DashAdminState extends State<DashAdmin> {
 
                     const SizedBox(height: 15),
 
-                    // Baris kartu Bekerja dan Kuliah
+                    // Bekerja dan Kuliah
                     Row(
                       children: [
                         Expanded(
@@ -297,7 +294,7 @@ class _DashAdminState extends State<DashAdmin> {
 
                     const SizedBox(height: 15),
 
-                    // Baris kartu Berwirausaha dan Lainnya
+                    // Wirausaha dan Lainnya
                     Row(
                       children: [
                         Expanded(
@@ -324,25 +321,35 @@ class _DashAdminState extends State<DashAdmin> {
               },
             ),
 
-              //baris grafik 
-              const SizedBox(height: 25),
+            // Grafik
+            const SizedBox(height: 25),
 
-              const Text('Statistik Status Alumni', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF28527A),),),
-              const SizedBox(height: 12),
-
-              Container(
-                height: 250,
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: const Color.fromARGB(255, 213, 239, 255),
-                  borderRadius: BorderRadius.circular(15),
-                  border: Border.all(color: Colors.grey.shade300),
-                ),
-                child: const Grafik(),
+            const Text(
+              'Statistik Status Alumni',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF28527A),
               ),
-          ]
+            ),
+
+            const SizedBox(height: 12),
+
+            Container(
+              height: 250,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: const Color.fromARGB(255, 213, 239, 255),
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(
+                  color: Colors.grey.shade300,
+                ),
+              ),
+              child: const Grafik(),
+            ),
+          ],
         ),
       ),
-     );
+    );
   }
 }

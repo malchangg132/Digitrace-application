@@ -70,7 +70,7 @@ class _NavigasiGuruState extends State<NavigasiGuru> {
   Widget build(BuildContext context) {
     final List<Widget> pages = [
       const DashGuru(),
-      const DataAlumniPage(),
+      const DataAlumniGuru(),
       const ProfilGuruPage(),
     ];
 

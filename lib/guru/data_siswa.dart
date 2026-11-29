@@ -1,422 +1,560 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart'; //
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-void main() {
-  runApp(const DigitraceApp());
-}
+class DataAlumniGuru extends StatefulWidget {
+  final VoidCallback? onBack; // opsional
 
-class DigitraceApp extends StatelessWidget {
-  const DigitraceApp({super.key});
+  const DataAlumniGuru({super.key, this.onBack});
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      home: const DataAlumniPage(),
-    );
+  State<DataAlumniGuru> createState() => _DataAlumniGuruState();
+}
+
+class _DataAlumniGuruState extends State<DataAlumniGuru> {
+  SupabaseClient get supabase => Supabase.instance.client;
+
+  static const _biruTua = Color(0xFF28527A);
+
+  List<Map<String, dynamic>> dataAlumni = [];
+  final TextEditingController _searchController = TextEditingController();
+  String _selectedFilter = 'Semua';
+  bool _isLoading = true;
+
+  int _halamanAktif = 1;
+  final int _jumlahPerHalaman = 10;
+
+  @override
+  void initState() {
+    super.initState();
+    _cekData();
   }
-}
-
-class DataAlumniPage extends StatefulWidget {
-  const DataAlumniPage({super.key});
 
   @override
-  State<DataAlumniPage> createState() => _DataAlumniPageState();
-}
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
-class _DataAlumniPageState extends State<DataAlumniPage> {
-  final Color primaryColor = const Color(0xFF284F78);
+  Future<List<Map<String, dynamic>>> _ambilDataAlumni() async {
+    final data = await supabase.from('user').select('''
+      id_user,
+      nama_user,
+      status_user,
+      alumni (
+        id,
+        tahun_lulus,
+        jurusan,
+        tempattanggal_lahir,
+        no_hp,
+        alamat_lengkap,
+        status_aktif,
+        pendidikan_terakhir,
+        nama_universitas,
+        program_study,
+        tahun_masuk,
+        nama_perusahaan,
+        posisi_jabatan,
+        bidang_pekerjaan,
+        lokasi_pekerjaan
+      )
+    ''');
 
-  final supabase = Supabase.instance.client; //
-  bool _isLoading = true; //
+    return data.map<Map<String, dynamic>>((item) {
+      final rawAlumni = item['alumni'];
+      Map<String, dynamic> biodata = {};
 
-  String selectedCategory = 'Semua';
-  String searchQuery = '';
-
-  final TextEditingController searchController =
-      TextEditingController();
-
-  final List<String> categories = [
-    'Semua',
-    'Bekerja',
-    'Kuliah',
-    'Wirausaha',
-    'Lainnya',
-  ];
-
-  // <-- UBAH: data dummy dihapus, sekarang diisi dari supabase
-  List<Map<String, String>> alumni = [];
-
-  //: ambil data alumni dari supabase (sama seperti admin, hanya baca)
-  Future<void> _ambilAlumni() async {
-    try {
-      final data = await supabase.from('user').select('''
-        id_user,
-        nama_user,
-        alumni (
-          tahun_lulus,
-          jurusan,
-          status_aktif
-        )
-      ''');
-
-      final hasil = <Map<String, String>>[];
-
-      for (final item in data) {
-        final rawAlumni = item['alumni'];
-
-        Map<String, dynamic> biodata = {};
-        if (rawAlumni is List && rawAlumni.isNotEmpty) {
-          biodata = Map<String, dynamic>.from(rawAlumni.first);
-        } else if (rawAlumni is Map) {
-          biodata = Map<String, dynamic>.from(rawAlumni);
-        }
-
-        final status = biodata['status_aktif']?.toString().trim() ?? '';
-
-        hasil.add({
-          'nama': item['nama_user']?.toString() ?? '-',
-          'tahun': biodata['tahun_lulus']?.toString() ?? '-',
-          'jurusan': biodata['jurusan']?.toString() ?? '-',
-          'status': status.isEmpty ? 'Belum mengisi' : status,
-        });
+      if (rawAlumni is List && rawAlumni.isNotEmpty) {
+        biodata = Map<String, dynamic>.from(rawAlumni.first);
+      } else if (rawAlumni is Map) {
+        biodata = Map<String, dynamic>.from(rawAlumni);
       }
 
+      return {
+        ...biodata,
+        'id_user': item['id_user'],
+        'user': {
+          'nama_user': item['nama_user'],
+          'status_user': item['status_user'],
+        },
+      };
+    }).toList();
+  }
+
+  Future<void> _cekData() async {
+    try {
+      if (mounted) setState(() => _isLoading = true);
+      final data = await _ambilDataAlumni();
       if (!mounted) return;
       setState(() {
-        alumni = hasil;
+        dataAlumni = data;
         _isLoading = false;
       });
     } catch (error) {
       debugPrint('Error Supabase: $error');
       if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-      });
+      setState(() => _isLoading = false);
     }
   }
 
-  //
-  @override
-  void initState() {
-    super.initState();
-    _ambilAlumni();
-  }
+  // Filter status
+  List<Map<String, dynamic>> get _dataAlumniFilter {
+    if (_selectedFilter == 'Semua') return dataAlumni;
 
-  Color getStatusColor(String status) {
-    switch (status) {
-      case 'Bekerja':
-        return const Color(0xFFE3ECFF);
-      case 'Kuliah':
-        return const Color(0xFFFFF6D9);
-      case 'Berwirausaha':
-        return const Color(0xFFE7F1E0);
-      default:
-        return const Color(0xFFB0C0D0);
+    if (_selectedFilter == 'Lainnya') {
+      return dataAlumni.where((a) {
+        final status = a['status_aktif']?.toString();
+        return status == null ||
+            status.isEmpty ||
+            !['Bekerja', 'Kuliah', 'Wirausaha'].contains(status);
+      }).toList();
     }
+
+    return dataAlumni
+        .where((a) => a['status_aktif'] == _selectedFilter)
+        .toList();
   }
 
-  Color getStatusTextColor(String status) {
-    switch (status) {
-      case 'Bekerja':
-        return const Color(0xFF284F78);
-      case 'Kuliah':
-        return Colors.blue;
-      case 'Berwirausaha':
-        return Colors.green.shade900;
-      default:
-        return const Color(0xFF284F78);
-    }
-  }
-
-  List<Map<String, String>> get filteredAlumni {
-    return alumni.where((data) {
-      final matchesCategory =
-          selectedCategory == 'Semua' ||
-          data['status'] == selectedCategory ||
-          (selectedCategory == 'Wirausaha' &&
-              data['status'] == 'Berwirausaha');
-
-      final query = searchQuery.toLowerCase();
-
-      final matchesSearch =
-          data['nama']!.toLowerCase().contains(query) ||
-          data['tahun']!.contains(query) ||
-          data['jurusan']!.toLowerCase().contains(query);
-
-      return matchesCategory && matchesSearch;
+  // Pencarian nama
+  List<Map<String, dynamic>> get _dataAlumniCari {
+    final kata = _searchController.text.toLowerCase();
+    return _dataAlumniFilter.where((a) {
+      final nama = a['user']?['nama_user']?.toString().toLowerCase() ?? '';
+      return nama.contains(kata);
     }).toList();
   }
 
-  @override
-  void dispose() {
-    searchController.dispose();
-    super.dispose();
+  int get _totalHalaman =>
+      (_dataAlumniCari.length / _jumlahPerHalaman).ceil();
+
+  List<Map<String, dynamic>> get _dataAlumniPerHalaman {
+    final awal = (_halamanAktif - 1) * _jumlahPerHalaman;
+    if (awal >= _dataAlumniCari.length) return [];
+    var akhir = awal + _jumlahPerHalaman;
+    if (akhir > _dataAlumniCari.length) akhir = _dataAlumniCari.length;
+    return _dataAlumniCari.sublist(awal, akhir);
+  }
+
+  List<int> get _nomorHalaman {
+    if (_totalHalaman <= 3) {
+      return List.generate(_totalHalaman, (i) => i + 1);
+    }
+    if (_halamanAktif <= 2) return [1, 2, 3];
+    if (_halamanAktif >= _totalHalaman - 1) {
+      return [_totalHalaman - 2, _totalHalaman - 1, _totalHalaman];
+    }
+    return [_halamanAktif - 1, _halamanAktif, _halamanAktif + 1];
+  }
+
+  Widget _filterItem(String title) {
+    final isSelected = _selectedFilter == title;
+    return InkWell(
+      onTap: () {
+        setState(() {
+          _selectedFilter = title;
+          _halamanAktif = 1;
+        });
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? _biruTua : Colors.white,
+          border: Border.all(color: _biruTua),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          title,
+          style: TextStyle(
+            color: isSelected ? Colors.white : _biruTua,
+            fontSize: 13,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _itemAlumni(Map<String, dynamic> alumni) {
+    final nama = alumni['user']?['nama_user']?.toString() ??
+        'Nama tidak tersedia';
+    final statusRaw = alumni['status_aktif']?.toString().trim() ?? '';
+    final status = statusRaw.isNotEmpty ? statusRaw : 'Belum mengisi';
+    final tahunLulus = alumni['tahun_lulus']?.toString() ?? '-';
+    final jurusan = alumni['jurusan']?.toString() ?? '-';
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => DetailAlumniGuru(alumni: alumni),
+            ),
+          );
+        },
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: const Color(0xFFE3E3E3)),
+          ),
+          child: Row(
+            children: [
+              const CircleAvatar(
+                radius: 25,
+                backgroundColor: Color(0xFFB4D1FF),
+                child: Icon(Icons.face_3, color: Colors.black),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      nama,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 14),
+                    ),
+                    const SizedBox(height: 5),
+                    Text('Angkatan $tahunLulus'),
+                    const SizedBox(height: 3),
+                    Text(jurusan),
+                  ],
+                ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE8F0FA),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  status,
+                  style: const TextStyle(color: _biruTua, fontSize: 11),
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(Icons.arrow_forward, color: _biruTua, size: 22),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _pagination() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        children: [
+          IconButton(
+            onPressed: _halamanAktif > 1
+                ? () => setState(() => _halamanAktif--)
+                : null,
+            icon: const Icon(Icons.chevron_left),
+          ),
+          Expanded(
+            child: Container(
+              height: 44,
+              decoration: BoxDecoration(
+                color: const Color(0xFFE8F0FA),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  if (_halamanAktif > 2) ...[
+                    TextButton(
+                      onPressed: () => setState(() => _halamanAktif = 1),
+                      child: const Text('1'),
+                    ),
+                    const Text('...'),
+                  ],
+                  for (final nomor in _nomorHalaman)
+                    GestureDetector(
+                      onTap: () => setState(() => _halamanAktif = nomor),
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: _halamanAktif == nomor
+                              ? const Color(0xFF849DBB)
+                              : Colors.transparent,
+                          shape: BoxShape.circle,
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          '$nomor',
+                          style: TextStyle(
+                            color: _halamanAktif == nomor
+                                ? Colors.white
+                                : Colors.black,
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (_nomorHalaman.isNotEmpty &&
+                      _nomorHalaman.last != _totalHalaman) ...[
+                    const Text('...'),
+                    TextButton(
+                      onPressed: () =>
+                          setState(() => _halamanAktif = _totalHalaman),
+                      child: Text('$_totalHalaman'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          IconButton(
+            onPressed: _halamanAktif < _totalHalaman
+                ? () => setState(() => _halamanAktif++)
+                : null,
+            icon: const Icon(Icons.chevron_right),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-
       body: SafeArea(
         child: Column(
           children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 48, 20, 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // HEADER
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.arrow_back_ios,
-                          color: primaryColor,
-                          size: 22,
-                        ),
-                        const SizedBox(width: 17),
-                        Text(
-                          'Data Alumni',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            color: primaryColor,
-                          ),
-                        ),
-                      ],
+            // Header
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  if (widget.onBack != null) ...[
+                    IconButton(
+                      onPressed: widget.onBack,
+                      icon: const Icon(Icons.arrow_back, color: _biruTua),
                     ),
-
-                    const SizedBox(height: 10),
-
-                    // SEARCH DAN FILTER
-                    Row(
-                      children: [
-                        Expanded(
-                          child: SizedBox(
-                            height: 34,
-                            child: TextField(
-                              controller: searchController,
-                              onChanged: (value) {
-                                setState(() {
-                                  searchQuery = value;
-                                });
-                              },
-                              style: const TextStyle(fontSize: 11),
-                              decoration: InputDecoration(
-                                hintText: 'Cari nama, NIS, atau jurusan',
-                                hintStyle: const TextStyle(
-                                  fontSize: 10,
-                                  color: Colors.grey,
-                                ),
-                                prefixIcon: const Icon(
-                                  Icons.search,
-                                  size: 16,
-                                ),
-                                contentPadding:
-                                    const EdgeInsets.symmetric(vertical: 5),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                enabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(6),
-                                  borderSide: const BorderSide(
-                                    color: Color(0xFF91A9C4),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Icon(
-                          Icons.filter_alt_outlined,
-                          color: primaryColor,
-                          size: 22,
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    // FILTER KATEGORI
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: categories.map((category) {
-                          bool isSelected =
-                              selectedCategory == category;
-
-                          return GestureDetector(
-                            onTap: () {
-                              setState(() {
-                                selectedCategory = category;
-                              });
-                            },
-                            child: Container(
-                              margin: const EdgeInsets.only(right: 7),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 11,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? primaryColor
-                                    : Colors.white,
-                                borderRadius: BorderRadius.circular(7),
-                                border: Border.all(
-                                  color: primaryColor,
-                                  width: 0.7,
-                                ),
-                              ),
-                              child: Text(
-                                category,
-                                style: TextStyle(
-                                  fontSize: 9,
-                                  color: isSelected
-                                      ? Colors.white
-                                      : primaryColor,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                    ),
-
-                    const SizedBox(height: 22),
-
-                    // DAFTAR ALUMNI
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(7),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE9EFFF),
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                      child: _isLoading // <-- UBAH: tambah loading
-                          ? const Padding(
-                              padding: EdgeInsets.all(25),
-                              child: Center(
-                                child: CircularProgressIndicator(),
-                              ),
-                            )
-                          : filteredAlumni.isEmpty
-                              ? const Padding(
-                                  padding: EdgeInsets.all(25),
-                                  child: Center(
-                                    child: Text(
-                                      'Data alumni tidak ditemukan',
-                                      style: TextStyle(
-                                        color: Colors.grey,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ),
-                                )
-                              : Column(
-                                  children: filteredAlumni.map((data) {
-                                    return alumniCard(data);
-                                  }).toList(),
-                                ),
-                    ),
+                    const SizedBox(width: 15),
                   ],
+                  const Text(
+                    'Data Alumni',
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                      color: _biruTua,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // Pencarian
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: TextField(
+                controller: _searchController,
+                onChanged: (_) => setState(() => _halamanAktif = 1),
+                decoration: InputDecoration(
+                  hintText: 'Cari nama alumni',
+                  prefixIcon: const Icon(Icons.search),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
                 ),
               ),
             ),
+
+            // Filter
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+              child: Row(
+                children: [
+                  _filterItem('Semua'),
+                  const SizedBox(width: 8),
+                  _filterItem('Bekerja'),
+                  const SizedBox(width: 8),
+                  _filterItem('Kuliah'),
+                  const SizedBox(width: 8),
+                  _filterItem('Wirausaha'),
+                  const SizedBox(width: 8),
+                  _filterItem('Lainnya'),
+                ],
+              ),
+            ),
+
+            // Daftar
+            Expanded(
+              child: _isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _dataAlumniCari.isEmpty
+                      ? const Center(
+                          child: Text(
+                            'Data tidak ditemukan',
+                            style:
+                                TextStyle(fontSize: 14, color: Colors.grey),
+                          ),
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          itemCount: _dataAlumniPerHalaman.length,
+                          itemBuilder: (context, index) =>
+                              _itemAlumni(_dataAlumniPerHalaman[index]),
+                        ),
+            ),
+
+            if (!_isLoading && _totalHalaman > 0) _pagination(),
           ],
         ),
       ),
     );
   }
+}
 
-  // WIDGET KARTU ALUMNI
-  Widget alumniCard(Map<String, String> data) {
-    String status = data['status']!;
+// =====================================================
+// Halaman detail: hanya menampilkan data (tanpa edit/hapus)
+// =====================================================
+class DetailAlumniGuru extends StatelessWidget {
+  final Map<String, dynamic> alumni;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(
-        horizontal: 8,
-        vertical: 7,
+  const DetailAlumniGuru({super.key, required this.alumni});
+
+  static const _biruTua = Color(0xFF28527A);
+
+  String _v(String key) {
+    final nilai = alumni[key]?.toString().trim() ?? '';
+    return nilai.isEmpty ? '-' : nilai;
+  }
+
+  Widget _baris(String label, String nilai) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 130,
+            child: Text(
+              label,
+              style: const TextStyle(fontSize: 13, color: Colors.grey),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              nilai,
+              style: const TextStyle(fontSize: 13, color: Colors.black87),
+            ),
+          ),
+        ],
       ),
+    );
+  }
+
+  Widget _kartu(String judul, List<Widget> isi) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _biruTua),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // FOTO ALUMNI
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: const Color(0xFFB5C9DC),
-              border: Border.all(
-                color: primaryColor,
-                width: 1,
-              ),
-            ),
-            child: const Icon(
-              Icons.face_3,
-              color: Colors.black87,
-              size: 25,
+          Text(
+            judul,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: _biruTua,
             ),
           ),
-
-          const SizedBox(width: 10),
-
-          // IDENTITAS ALUMNI
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  data['nama']!,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  '${data['tahun']} - ${data['jurusan']}',
-                  style: const TextStyle(
-                    fontSize: 10,
-                    color: Colors.grey,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // STATUS ALUMNI
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 7,
-              vertical: 3,
-            ),
-            decoration: BoxDecoration(
-              color: getStatusColor(status),
-              borderRadius: BorderRadius.circular(5),
-            ),
-            child: Text(
-              status,
-              style: TextStyle(
-                fontSize: 9,
-                color: getStatusTextColor(status),
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-
-          const SizedBox(width: 14),
+          const SizedBox(height: 8),
+          ...isi,
         ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final nama =
+        alumni['user']?['nama_user']?.toString() ?? 'Nama tidak tersedia';
+    final status = _v('status_aktif');
+
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        iconTheme: const IconThemeData(color: _biruTua),
+        title: const Text(
+          'Detail Alumni',
+          style: TextStyle(
+            color: _biruTua,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Column(
+                children: [
+                  const CircleAvatar(
+                    radius: 36,
+                    backgroundColor: Color(0xFFB4D1FF),
+                    child: Icon(Icons.face_3, size: 36, color: Colors.black),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    nama,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: _biruTua,
+                    ),
+                  ),
+                  Text(status,
+                      style: const TextStyle(color: Colors.grey)),
+                  const SizedBox(height: 20),
+                ],
+              ),
+            ),
+
+            _kartu('Biodata', [
+              _baris('Tahun Lulus', _v('tahun_lulus')),
+              _baris('Jurusan', _v('jurusan')),
+              _baris('Tempat, Tgl Lahir', _v('tempattanggal_lahir')),
+              _baris('No. HP', _v('no_hp')),
+              _baris('Alamat', _v('alamat_lengkap')),
+            ]),
+
+            if (status == 'Kuliah')
+              _kartu('Pendidikan', [
+                _baris('Pendidikan', _v('pendidikan_terakhir')),
+                _baris('Universitas', _v('nama_universitas')),
+                _baris('Program Studi', _v('program_study')),
+                _baris('Tahun Masuk', _v('tahun_masuk')),
+              ]),
+
+            if (status == 'Bekerja' || status == 'Wirausaha')
+              _kartu('Pekerjaan', [
+                _baris('Perusahaan', _v('nama_perusahaan')),
+                _baris('Posisi', _v('posisi_jabatan')),
+                _baris('Bidang', _v('bidang_pekerjaan')),
+                _baris('Lokasi', _v('lokasi_pekerjaan')),
+              ]),
+          ],
+        ),
       ),
     );
   }

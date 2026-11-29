@@ -1,35 +1,9 @@
+
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:digitrace/services/sesi.dart';
-import 'package:digitrace/services/tracer_service.dart'; 
+import 'package:digitrace/services/tracer_service.dart';
 import 'package:digitrace/models/tracer_study.dart';
-
-class RiwayatData {
-  // pendidikan
-  final String pendidikanTerakhir;
-  final String namaUniversitas;
-  final String programStudi;
-  final String tahunMasuk;
-  final String statusPendidikan;
-  // pekerjaan
-  final String statusKerja;
-  final String namaPerusahaan;
-  final String posisi;
-  final String bidang;
-  final String lokasi;
-
-  const RiwayatData({
-    required this.pendidikanTerakhir,
-    required this.namaUniversitas,
-    required this.programStudi,
-    required this.tahunMasuk,
-    required this.statusPendidikan,
-    required this.statusKerja,
-    required this.namaPerusahaan,
-    required this.posisi,
-    required this.bidang,
-    required this.lokasi,
-  });
-}
 
 class RiwayatScreen extends StatefulWidget {
   const RiwayatScreen({super.key});
@@ -39,63 +13,401 @@ class RiwayatScreen extends StatefulWidget {
 }
 
 class _RiwayatScreenState extends State<RiwayatScreen> {
-  //data dr supabase
-  List<TracerStudy> _daftarRiwayat = [];
+  final _db = Supabase.instance.client;
 
-  // ambil data waktu halaman dibuka
+  List<TracerStudy> _daftarRiwayat = [];
+  Map<String, dynamic>? _biodata;
+  bool _loading = true;
+
   @override
   void initState() {
     super.initState();
     _ambilData();
   }
 
-  //kalau data kosong tampilkan "-"
   String _isi(String? teks) {
     if (teks == null || teks.isEmpty) return '-';
     return teks;
   }
 
-  //ambil data tracer study dari supabase
+  // Mengambil biodata dan semua riwayat
   Future<void> _ambilData() async {
     final sesi = Sesi.akun;
-    if (sesi == null) return;
+
+    if (sesi == null) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+        });
+      }
+      return;
+    }
 
     try {
-      final daftarTracer = await TracerService().ambilSemua(sesi.id);
-      if (!mounted) return;
-      if (daftarTracer.isEmpty) return;
+      final daftarTracer =
+          await TracerService().ambilSemua(sesi.id);
 
-      final tracer = daftarTracer.first;
+      final dataBiodata = await _db
+          .from('alumni')
+          .select()
+          .eq('id_user', sesi.id)
+          .maybeSingle();
+
+      if (!mounted) return;
 
       setState(() {
         _daftarRiwayat = daftarTracer;
+        _biodata = dataBiodata;
+        _loading = false;
       });
     } catch (e) {
+      debugPrint('ERROR AMBIL RIWAYAT: $e');
+
       if (!mounted) return;
+
+      setState(() {
+        _loading = false;
+      });
+
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Gagal mengambil data riwayat')),
+        SnackBar(content: Text('Gagal mengambil data: $e')),
       );
     }
   }
 
+  // EDIT BIODATA
+  Future<void> _editBiodata() async {
+    final sesi = Sesi.akun;
+    if (sesi == null || _biodata == null) return;
+
+    final nama = TextEditingController(
+      text: _biodata!['nama']?.toString() ?? '',
+    );
+    final email = TextEditingController(
+      text: _biodata!['email']?.toString() ?? '',
+    );
+    final ttl = TextEditingController(
+      text: _biodata!['tempattanggal_lahir']?.toString() ?? '',
+    );
+    final tahunLulus = TextEditingController(
+      text: _biodata!['tahun_lulus']?.toString() ?? '',
+    );
+    final jurusan = TextEditingController(
+      text: _biodata!['jurusan']?.toString() ?? '',
+    );
+    final noHp = TextEditingController(
+      text: _biodata!['no_hp']?.toString() ?? '',
+    );
+    final alamat = TextEditingController(
+      text: _biodata!['alamat_lengkap']?.toString() ?? '',
+    );
+
+    final hasil = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Edit Biodata'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _field(nama, 'Nama'),
+              _field(email, 'Email'),
+              _field(ttl, 'Tempat, tanggal lahir'),
+              _field(tahunLulus, 'Tahun lulus'),
+              _field(jurusan, 'Jurusan'),
+              _field(noHp, 'Nomor HP'),
+              _field(alamat, 'Alamat lengkap', maxLines: 3),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+
+    if (hasil == true) {
+      try {
+        final tahun = int.tryParse(tahunLulus.text.trim());
+
+        if (tahunLulus.text.trim().isNotEmpty && tahun == null) {
+          throw Exception('Tahun lulus harus berupa angka');
+        }
+
+        await _db.from('alumni').update({
+          'nama': nama.text.trim(),
+          'email': email.text.trim(),
+          'tempattanggal_lahir': ttl.text.trim(),
+          'tahun_lulus': tahun,
+          'jurusan': jurusan.text.trim(),
+          'no_hp': noHp.text.trim(),
+          'alamat_lengkap': alamat.text.trim(),
+        }).eq('id_user', sesi.id);
+
+        await _ambilData();
+
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Biodata berhasil diperbarui'),
+          ),
+        );
+      } catch (e) {
+        debugPrint('ERROR EDIT BIODATA: $e');
+
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal mengubah biodata: $e')),
+        );
+      }
+    }
+
+    nama.dispose();
+    email.dispose();
+    ttl.dispose();
+    tahunLulus.dispose();
+    jurusan.dispose();
+    noHp.dispose();
+    alamat.dispose();
+  }
+
+  // EDIT RIWAYAT TRACER
+  Future<void> _editTracer(TracerStudy tracer) async {
+    final sesi = Sesi.akun;
+    if (sesi == null) return;
+
+    final status = TextEditingController(
+      text: tracer.statusAktif ?? '',
+    );
+    final jenjang = TextEditingController(
+      text: tracer.jenjangPendidikan ?? '',
+    );
+    final statusPendidikan = TextEditingController(
+      text: tracer.statusPendidikan ?? '',
+    );
+    final universitas = TextEditingController(
+      text: tracer.namaUniversitas ?? '',
+    );
+    final prodi = TextEditingController(
+      text: tracer.programStudy ?? '',
+    );
+    final tahunMasuk = TextEditingController(
+      text: tracer.tahunMasuk?.toString() ?? '',
+    );
+    final statusPekerjaan = TextEditingController(
+      text: tracer.statusPekerjaan ?? '',
+    );
+    final perusahaan = TextEditingController(
+      text: tracer.namaPerusahaan ?? '',
+    );
+    final posisi = TextEditingController(
+      text: tracer.posisiJabatan ?? '',
+    );
+    final bidang = TextEditingController(
+      text: tracer.bidangPekerjaan ?? '',
+    );
+    final lokasi = TextEditingController(
+      text: tracer.lokasiPekerjaan ?? '',
+    );
+
+    final hasil = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Edit Riwayat Tracer'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _field(status, 'Status Alumni'),
+              _field(jenjang, 'Jenjang pendidikan'),
+              _field(statusPendidikan, 'Status Pendidikan'),
+              _field(universitas, 'Nama universitas'),
+              _field(prodi, 'Program studi'),
+              _field(tahunMasuk, 'Tahun masuk'),
+              _field(statusPekerjaan, 'Status Pekerjaan'),
+              _field(perusahaan, 'Nama perusahaan'),
+              _field(posisi, 'Posisi/jabatan'),
+              _field(bidang, 'Bidang pekerjaan'),
+              _field(lokasi, 'Lokasi pekerjaan'),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+
+    if (hasil == true) {
+      try {
+        final tahun = int.tryParse(tahunMasuk.text.trim());
+
+        if (tahunMasuk.text.trim().isNotEmpty && tahun == null) {
+          throw Exception('Tahun masuk harus berupa angka');
+        }
+
+        final tracerBaru = TracerStudy(
+          idUser: sesi.id,
+          idTracer: tracer.idTracer,
+          statusAktif: status.text.trim(),
+
+          // Data pendidikan
+          jenjangPendidikan: jenjang.text.trim(),
+          statusPendidikan: statusPendidikan.text.trim(),
+          namaUniversitas: universitas.text.trim(),
+          programStudy: prodi.text.trim(),
+          tahunMasuk: tahun,
+
+          // Data pekerjaan
+          statusPekerjaan: statusPekerjaan.text.trim(),
+          namaPerusahaan: perusahaan.text.trim(),
+          posisiJabatan: posisi.text.trim(),
+          bidangPekerjaan: bidang.text.trim(),
+          lokasiPekerjaan: lokasi.text.trim(),
+        );
+
+        await TracerService().editRiwayat(tracerBaru);
+        await _ambilData();
+
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Riwayat berhasil diperbarui'),
+          ),
+        );
+      } catch (e) {
+        debugPrint('ERROR EDIT RIWAYAT: $e');
+
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal mengubah riwayat: $e')),
+        );
+      }
+    }
+
+    status.dispose();
+    jenjang.dispose();
+    statusPendidikan.dispose();
+    universitas.dispose();
+    prodi.dispose();
+    tahunMasuk.dispose();
+    statusPekerjaan.dispose();
+    perusahaan.dispose();
+    posisi.dispose();
+    bidang.dispose();
+    lokasi.dispose();
+  }
+
+  // HAPUS RIWAYAT TRACER
+  Future<void> _hapusTracer(TracerStudy tracer) async {
+    final sesi = Sesi.akun;
+
+    if (sesi == null || tracer.idTracer == null) return;
+
+    final konfirmasi = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Hapus Riwayat'),
+        content: const Text(
+          'Apakah kamu yakin ingin menghapus riwayat tracer study ini?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (konfirmasi == true) {
+      try {
+        await TracerService().hapusRiwayat(
+          tracer.idTracer!,
+          sesi.id,
+        );
+
+        await _ambilData();
+
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Riwayat berhasil dihapus'),
+          ),
+        );
+      } catch (e) {
+        debugPrint('ERROR HAPUS RIWAYAT: $e');
+
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal menghapus riwayat: $e')),
+        );
+      }
+    }
+  }
+
+  // FIELD DIALOG
+  Widget _field(
+    TextEditingController controller,
+    String label, {
+    int maxLines = 1,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextField(
+        controller: controller,
+        maxLines: maxLines,
+        decoration: InputDecoration(
+          labelText: label,
+          border: const OutlineInputBorder(),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
         bottom: false,
-        child: Column(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
+        child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : SingleChildScrollView(
                 padding: const EdgeInsets.only(bottom: 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const SizedBox(height: 46),
 
-                    // judul
                     const Padding(
                       padding: EdgeInsets.only(left: 24),
                       child: Text(
@@ -107,7 +419,9 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
                         ),
                       ),
                     ),
+
                     const SizedBox(height: 2),
+
                     const Padding(
                       padding: EdgeInsets.only(left: 24),
                       child: Text(
@@ -118,32 +432,123 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 40),
 
-                    // riwayat pdndidikan
-                    ..._daftarRiwayat.map((tracer) {
-                    return Column(
-                      children: [
-                        const SizedBox(height: 16),
-                      Padding(
+                    // BIODATA ALUMNI
+                    const SizedBox(height: 30),
+
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 24),
+                      child: _SectionTitle(
+                        icon: Icons.person_outline,
+                        text: 'Biodata Alumni',
+                      ),
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 24),
                       child: _InfoCard(
-                        icon: Icons.menu_book_outlined,
+                        icon: Icons.person_outline,
+                        action: IconButton(
+                          tooltip: 'Edit biodata',
+                          onPressed: _editBiodata,
+                          icon: const Icon(
+                            Icons.edit,
+                            color: Color(0xFF244B73),
+                          ),
+                        ),
                         rows: [
-                          ('Pendidikan terakhir', _isi(tracer.pendidikanTerakhir)),
-                          ('Nama Universitas', _isi(tracer.namaUniversitas)),
-                          ('Program Studi', _isi(tracer.programStudy)),
-                          ('Tahun Masuk', _isi(tracer.tahunMasuk?.toString())),
-                          ('Status Pendidikan', '-'),
+                          (
+                            'Nama',
+                            _isi(_biodata?['nama']?.toString()),
+                          ),
+                          (
+                            'Email',
+                            _isi(_biodata?['email']?.toString()),
+                          ),
+                          (
+                            'Tempat, tanggal lahir',
+                            _isi(
+                              _biodata?['tempattanggal_lahir']?.toString(),
+                            ),
+                          ),
+                          (
+                            'Tahun lulus',
+                            _isi(_biodata?['tahun_lulus']?.toString()),
+                          ),
+                          (
+                            'Jurusan',
+                            _isi(_biodata?['jurusan']?.toString()),
+                          ),
+                          (
+                            'Nomor HP',
+                            _isi(_biodata?['no_hp']?.toString()),
+                          ),
+                          (
+                            'Alamat',
+                            _isi(_biodata?['alamat_lengkap']?.toString()),
+                          ),
                         ],
                       ),
-                      )
-                      ],
-                    );
-                  }),
-                    const SizedBox(height: 25),
+                    ),
 
-                    // riwayat pkrjaan
+                    // RIWAYAT PENDIDIKAN
+                    const SizedBox(height: 30),
+
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 24),
+                      child: _SectionTitle(
+                        icon: Icons.menu_book_outlined,
+                        text: 'Riwayat Pendidikan',
+                      ),
+                    ),
+
+                    if (_daftarRiwayat.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Center(
+                          child: Text(
+                            'Belum ada riwayat tracer study',
+                          ),
+                        ),
+                      ),
+
+                    ..._daftarRiwayat.map((tracer) {
+                      return Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                        child: _InfoCard(
+                          icon: Icons.menu_book_outlined,
+                          action: _aksiRiwayat(tracer),
+                          rows: [
+                            (
+                              'Jenjang pendidikan',
+                              _isi(tracer.jenjangPendidikan),
+                            ),
+                            (
+                              'Status Pendidikan',
+                              _isi(tracer.statusPendidikan),
+                            ),
+                            (
+                              'Nama Universitas',
+                              _isi(tracer.namaUniversitas),
+                            ),
+                            (
+                              'Program Studi',
+                              _isi(tracer.programStudy),
+                            ),
+                            (
+                              'Tahun Masuk',
+                              _isi(tracer.tahunMasuk?.toString()),
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+
+                    // RIWAYAT PEKERJAAN
+                    const SizedBox(height: 30),
+
                     const Padding(
                       padding: EdgeInsets.symmetric(horizontal: 24),
                       child: _SectionTitle(
@@ -151,44 +556,85 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
                         text: 'Riwayat Pekerjaan',
                       ),
                     ),
-                    const SizedBox(height: 20),
 
                     ..._daftarRiwayat.map((tracer) {
-                    return Column(
-                      children: [
-                          const SizedBox(height: 16),
-                        Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                      return Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
                         child: _InfoCard(
                           icon: Icons.work_outline,
                           rows: [
-                            ('Status saat ini', _isi(tracer.statusAktif)),
-                            ('Nama Perusahaan', _isi(tracer.namaPerusahaan)),
-                            ('Posisi/Jabatan', _isi(tracer.posisiJabatan)),
-                            ('Bidang Pekerjaan', _isi(tracer.bidangPekerjaan)),
-                            ('Lokasi Perusahaan', _isi(tracer.lokasiPekerjaan)),
+                            (
+                              'Status Alumni',
+                              _isi(tracer.statusAktif),
+                            ),
+                            (
+                              'Status Pekerjaan',
+                              _isi(tracer.statusPekerjaan),
+                            ),
+                            (
+                              'Nama Perusahaan',
+                              _isi(tracer.namaPerusahaan),
+                            ),
+                            (
+                              'Posisi/Jabatan',
+                              _isi(tracer.posisiJabatan),
+                            ),
+                            (
+                              'Bidang Pekerjaan',
+                              _isi(tracer.bidangPekerjaan),
+                            ),
+                            (
+                              'Lokasi Perusahaan',
+                              _isi(tracer.lokasiPekerjaan),
+                            ),
                           ],
                         ),
-                        )
-                      ],
-                    );
-                  }),
+                      );
+                    }),
                   ],
                 ),
               ),
-            ),
-          ],
-        ),
       ),
+    );
+  }
+
+  // TOMBOL EDIT DAN HAPUS
+  Widget _aksiRiwayat(TracerStudy tracer) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          tooltip: 'Edit riwayat',
+          onPressed: () => _editTracer(tracer),
+          icon: const Icon(
+            Icons.edit,
+            color: Color(0xFF244B73),
+            size: 20,
+          ),
+        ),
+        IconButton(
+          tooltip: 'Hapus riwayat',
+          onPressed: () => _hapusTracer(tracer),
+          icon: const Icon(
+            Icons.delete_outline,
+            color: Colors.red,
+            size: 20,
+          ),
+        ),
+      ],
     );
   }
 }
 
+// JUDUL BAGIAN
 class _SectionTitle extends StatelessWidget {
   final IconData icon;
   final String text;
 
-  const _SectionTitle({required this.icon, required this.text});
+  const _SectionTitle({
+    required this.icon,
+    required this.text,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -201,7 +647,11 @@ class _SectionTitle extends StatelessWidget {
             shape: BoxShape.circle,
             color: Color(0xFFD3DFF5),
           ),
-          child: Icon(icon, size: 24, color: const Color(0xFF244B73)),
+          child: Icon(
+            icon,
+            size: 24,
+            color: const Color(0xFF244B73),
+          ),
         ),
         const SizedBox(width: 14),
         Text(
@@ -217,11 +667,17 @@ class _SectionTitle extends StatelessWidget {
   }
 }
 
+// KARTU INFORMASI
 class _InfoCard extends StatelessWidget {
   final IconData icon;
   final List<(String, String)> rows;
+  final Widget? action;
 
-  const _InfoCard({required this.icon, required this.rows});
+  const _InfoCard({
+    required this.icon,
+    required this.rows,
+    this.action,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -231,7 +687,10 @@ class _InfoCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFFDDE7F9),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFF8A93A3), width: 1),
+        border: Border.all(
+          color: const Color(0xFF8A93A3),
+          width: 1,
+        ),
         boxShadow: const [
           BoxShadow(
             color: Color(0x26000000),
@@ -243,12 +702,25 @@ class _InfoCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 22, color: const Color(0xFF244B73)),
+          Row(
+            children: [
+              Icon(
+                icon,
+                size: 22,
+                color: const Color(0xFF244B73),
+              ),
+              const Spacer(),
+              if (action != null) action!,
+            ],
+          ),
+
           const SizedBox(height: 4),
+
           for (final r in rows)
-            SizedBox(
-              height: 23,
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     flex: 54,
@@ -262,16 +734,12 @@ class _InfoCard extends StatelessWidget {
                   ),
                   Expanded(
                     flex: 46,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        r.$2,
-                        style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF244B73),
-                        ),
+                    child: Text(
+                      r.$2,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF244B73),
                       ),
                     ),
                   ),

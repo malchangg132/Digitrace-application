@@ -58,7 +58,6 @@ class _TracerScreenState extends State<TracerScreen> {
     'lokasi',
   ];
 
-  // Field wajib diisi
   List<String> get _requiredNames => [
         'nama',
         'ttl',
@@ -73,10 +72,8 @@ class _TracerScreenState extends State<TracerScreen> {
           'universitas',
           'prodi',
           'masuk',
-          'statusPendidikan',
         ],
       ];
-
 
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
 
@@ -89,8 +86,7 @@ class _TracerScreenState extends State<TracerScreen> {
   };
 
   final Map<String, GlobalKey<FormFieldState<String>>> _k = {
-    for (final n in _fieldNames)
-      n: GlobalKey<FormFieldState<String>>(),
+    for (final n in _fieldNames) n: GlobalKey<FormFieldState<String>>(),
   };
 
   bool get _isComplete =>
@@ -104,7 +100,6 @@ class _TracerScreenState extends State<TracerScreen> {
     super.dispose();
   }
 
-  // Validator
   String? _req(String? v, String label) {
     if (v == null || v.trim().isEmpty) {
       return '$label wajib diisi';
@@ -114,7 +109,6 @@ class _TracerScreenState extends State<TracerScreen> {
 
   String? _year(String? v, String label) {
     final r = _req(v, label);
-
     if (r != null) return r;
 
     final t = v!.trim();
@@ -127,15 +121,8 @@ class _TracerScreenState extends State<TracerScreen> {
     return null;
   }
 
-  //tahun boleh kosong, tapi kalau diisi harus valid
-  String? _yearBoleh(String? v) {
-    if (v == null || v.trim().isEmpty) return null;
-    return _year(v, 'Tahun Masuk');
-  }
-
   String? _email(String? v) {
     final r = _req(v, 'Email');
-
     if (r != null) return r;
 
     if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
@@ -147,12 +134,11 @@ class _TracerScreenState extends State<TracerScreen> {
   }
 
   String? _hp(String? v) {
-    final r = _req(v, 'Nomor Hp');
-
+    final r = _req(v, 'Nomor HP');
     if (r != null) return r;
 
     if (v!.trim().length < 9 || v.trim().length > 15) {
-      return 'Nomor Hp harus 9-15 digit';
+      return 'Nomor HP harus 9-15 digit';
     }
 
     return null;
@@ -170,13 +156,11 @@ class _TracerScreenState extends State<TracerScreen> {
       );
   }
 
-  // Mengambil isi field, jika kosong menjadi null
   String? _teks(String name) {
     final t = _c[name]!.text.trim();
     return t.isEmpty ? null : t;
   }
 
-  // Proses pengiriman formulir
   Future<void> _submit() async {
     if (_isSaving) return;
 
@@ -191,7 +175,6 @@ class _TracerScreenState extends State<TracerScreen> {
 
       _showSnack('Lengkapi data yang masih kosong atau salah');
 
-      // Scroll ke field pertama yang error
       for (final n in _fieldNames) {
         final state = _k[n]!.currentState;
         final ctx = _k[n]!.currentContext;
@@ -209,7 +192,6 @@ class _TracerScreenState extends State<TracerScreen> {
       return;
     }
 
-    // Mengambil sesi pengguna
     final sesi = Sesi.akun;
 
     if (sesi == null) {
@@ -217,22 +199,59 @@ class _TracerScreenState extends State<TracerScreen> {
       return;
     }
 
-    // Membuat object tracer study
-    final tracer = TracerStudy(
-      idUser: sesi.id,
-      statusAktif: _teks('status'),
-      pendidikanTerakhir: _teks('pendidikan'),
-      namaUniversitas: _teks('universitas'),
-      programStudy: _teks('prodi'),
-      tahunMasuk: int.tryParse(_c['masuk']!.text.trim()),
-      namaPerusahaan: _teks('perusahaan'),
-      posisiJabatan: _teks('posisi'),
-      bidangPekerjaan: _teks('bidang'),
-      lokasiPekerjaan: _teks('lokasi'),
-    );
+    // Data yang disimpan ke tabel tracer_study.
+    
+final tracer = TracerStudy(
+  idUser: sesi.id,
 
-    // Biodata yang disimpan ke tabel alumni
+  // Status utama alumni
+  statusAktif: _teks('status'),
+
+  // Data pendidikan
+  jenjangPendidikan:
+      _statusDipilih == 'Kuliah' ? _teks('pendidikan') : null,
+  statusPendidikan:
+      _statusDipilih == 'Kuliah' ? _teks('statusPendidikan') : null,
+  namaUniversitas:
+      _statusDipilih == 'Kuliah' ? _teks('universitas') : null,
+  programStudy:
+      _statusDipilih == 'Kuliah' ? _teks('prodi') : null,
+  tahunMasuk: _statusDipilih == 'Kuliah'
+      ? int.tryParse(_c['masuk']!.text.trim())
+      : null,
+
+  // Status pekerjaan atau keterangan lainnya
+  statusPekerjaan:
+      _statusDipilih == 'Bekerja' ||
+              _statusDipilih == 'Wirausaha' ||
+              _statusDipilih == 'Lainnya'
+          ? _teks('statusKerja')
+          : null,
+
+  // Data pekerjaan
+  namaPerusahaan:
+      _statusDipilih == 'Bekerja' || _statusDipilih == 'Wirausaha'
+          ? _teks('perusahaan')
+          : null,
+  posisiJabatan:
+      _statusDipilih == 'Bekerja' || _statusDipilih == 'Wirausaha'
+          ? _teks('posisi')
+          : null,
+  bidangPekerjaan:
+      _statusDipilih == 'Bekerja' || _statusDipilih == 'Wirausaha'
+          ? _teks('bidang')
+          : null,
+  lokasiPekerjaan:
+      _statusDipilih == 'Bekerja' || _statusDipilih == 'Wirausaha'
+          ? _teks('lokasi')
+          : null,
+);
+
+
+    // Data biodata yang disimpan ke tabel alumni.
     final biodata = {
+      'nama': _teks('nama'),
+      'email': _teks('email'),
       'tempattanggal_lahir': _teks('ttl'),
       'tahun_lulus': int.tryParse(_c['lulus']!.text.trim()),
       'jurusan': _teks('jurusan'),
@@ -245,7 +264,6 @@ class _TracerScreenState extends State<TracerScreen> {
     });
 
     try {
-      // Menyimpan tracer study dan biodata alumni
       await TracerService().simpan(
         tracer,
         biodata: biodata,
@@ -259,7 +277,7 @@ class _TracerScreenState extends State<TracerScreen> {
         _isSaving = false;
       });
 
-      _showSnack('Gagal menyimpan data tracer');
+      _showSnack('Gagal menyimpan data tracer: $e');
       return;
     }
 
@@ -269,7 +287,6 @@ class _TracerScreenState extends State<TracerScreen> {
       _isSaving = false;
     });
 
-    // Data untuk halaman setelah pengisian
     final hasil = TracerResult(
       status: _c['status']!.text.trim(),
       namaUniversitas: _c['universitas']!.text.trim(),
@@ -290,7 +307,6 @@ class _TracerScreenState extends State<TracerScreen> {
     widget.onSelesai(hasil);
   }
 
-  // Pembantu field
   Widget _f(
     String name,
     String label,
@@ -335,13 +351,12 @@ class _TracerScreenState extends State<TracerScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Header
                       Padding(
                         padding: const EdgeInsets.only(left: 4),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
+                          children: const [
+                            Text(
                               'Tracer Study',
                               style: TextStyle(
                                 fontSize: 16,
@@ -349,8 +364,8 @@ class _TracerScreenState extends State<TracerScreen> {
                                 color: Color(0xFF244B73),
                               ),
                             ),
-                            const SizedBox(height: 8),
-                            const Text(
+                            SizedBox(height: 8),
+                            Text(
                               'Yuk isi data diri kamu!',
                               style: TextStyle(
                                 fontSize: 13,
@@ -363,7 +378,6 @@ class _TracerScreenState extends State<TracerScreen> {
 
                       const SizedBox(height: 26),
 
-                      // Data diri alumni
                       const _Heading('Data Diri Alumni'),
 
                       _SectionCard(
@@ -404,7 +418,6 @@ class _TracerScreenState extends State<TracerScreen> {
 
                       const SizedBox(height: 24),
 
-                      // Kontak dan alamat
                       const _Heading('Kontak & Alamat'),
 
                       _SectionCard(
@@ -420,7 +433,7 @@ class _TracerScreenState extends State<TracerScreen> {
                           _gap(),
                           _f(
                             'hp',
-                            'Nomor Hp',
+                            'Nomor HP',
                             'Contoh: 08238237257',
                             keyboard: TextInputType.phone,
                             validator: _hp,
@@ -441,7 +454,8 @@ class _TracerScreenState extends State<TracerScreen> {
 
                       const SizedBox(height: 24),
 
-                      // Pilihan status
+                      const _Heading('Status Setelah Lulus'),
+
                       DropdownButtonFormField<String>(
                         key: _k['status'],
                         initialValue: _statusDipilih,
@@ -481,7 +495,6 @@ class _TracerScreenState extends State<TracerScreen> {
 
                       const SizedBox(height: 24),
 
-                      // Data pendidikan
                       if (_statusDipilih == 'Kuliah') ...[
                         const _Heading('Data Pendidikan'),
 
@@ -489,8 +502,8 @@ class _TracerScreenState extends State<TracerScreen> {
                           children: [
                             _f(
                               'pendidikan',
-                              'Pendidikan Terakhir',
-                              'Contoh: Perguruan tinggi',
+                              'Jenjang Pendidikan',
+                              'Contoh: S1, D3, D4',
                             ),
                             _gap(),
                             _f(
@@ -507,36 +520,23 @@ class _TracerScreenState extends State<TracerScreen> {
                               cap: TextCapitalization.words,
                             ),
                             _gap(),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  flex: 33,
-                                  child: _f(
-                                    'masuk',
-                                    'Tahun Masuk',
-                                    '2023',
-                                    keyboard: TextInputType.number,
-                                    validator: (v) => _year(v, 'Tahun Masuk'),
-                                    formatters: [
-                                      FilteringTextInputFormatter.digitsOnly,
-                                      LengthLimitingTextInputFormatter(4),
-                                    ],
-                                  ),
-                                ),
-                                const Expanded(
-                                  flex: 26,
-                                  child: SizedBox(),
-                                ),
-                                Expanded(
-                                  flex: 41,
-                                  child: _f(
-                                    'statusPendidikan',
-                                    'Status Pendidikan',
-                                    'Sudah Lulus',
-                                  ),
-                                ),
+                            _f(
+                              'masuk',
+                              'Tahun Masuk',
+                              '2023',
+                              keyboard: TextInputType.number,
+                              validator: (v) => _year(v, 'Tahun Masuk'),
+                              formatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                                LengthLimitingTextInputFormatter(4),
                               ],
+                            ),
+                            _gap(),
+                            _f(
+                              'statusPendidikan',
+                              'Status Pendidikan',
+                              'Contoh: Aktif, Cuti, Sudah Lulus',
+                              required: false,
                             ),
                           ],
                         ),
@@ -544,7 +544,6 @@ class _TracerScreenState extends State<TracerScreen> {
                         const SizedBox(height: 24),
                       ],
 
-                      // Data pekerjaan
                       if (_statusDipilih == 'Bekerja' ||
                           _statusDipilih == 'Wirausaha') ...[
                         const _Heading('Data Pekerjaan'),
@@ -569,7 +568,7 @@ class _TracerScreenState extends State<TracerScreen> {
                             _f(
                               'posisi',
                               'Posisi/Jabatan',
-                              'Contoh: Web developer',
+                              'Contoh: Web Developer',
                               required: false,
                               cap: TextCapitalization.words,
                             ),
@@ -584,17 +583,33 @@ class _TracerScreenState extends State<TracerScreen> {
                             _f(
                               'lokasi',
                               'Lokasi Perusahaan',
-                              'Contoh: Jl Melati gang V',
+                              'Contoh: Malang',
                               required: false,
                               cap: TextCapitalization.words,
                             ),
                           ],
                         ),
 
-                        const SizedBox(height: 36),
+                        const SizedBox(height: 24),
                       ],
 
-                      // Tombol selesai
+                      if (_statusDipilih == 'Lainnya') ...[
+                        const _Heading('Keterangan'),
+
+                        _SectionCard(
+                          children: [
+                            _f(
+                              'statusKerja',
+                              'Keterangan Status',
+                              'Contoh: Sedang mencari pekerjaan',
+                              required: false,
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 24),
+                      ],
+
                       SizedBox(
                         width: double.infinity,
                         height: 42,

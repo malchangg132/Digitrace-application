@@ -383,16 +383,17 @@ class _DataAlumniState extends State<DataAlumni> {
                             child: InkWell(
                               borderRadius:
                                   BorderRadius.circular(10),
-                              onTap: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) =>
-                                        DetailAlumni(
-                                      alumni: alumni,
-                                    ),
-                                  ),
+                              onTap: () async {
+                                final hasil = await Navigator.push<bool> (
+                                  context, MaterialPageRoute(builder: (context) => DetailAlumni(alumni: alumni,),)
                                 );
+
+                                if (hasil == true && mounted) {
+                                  setState(() {
+                                    _halamanAktif = 1;
+                                  });
+                                  await _cekData();
+                                }
                               },
                               child: Container(
                                 padding: const EdgeInsets.all(12),

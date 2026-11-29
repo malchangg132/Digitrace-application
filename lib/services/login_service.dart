@@ -8,16 +8,27 @@ class LoginService {
   // hasilnya null kalau email atau password salah
   Future<HasilLogin?> masuk(String email, String password) async {
     final emailBersih = email.trim(); 
+      print('EMAIL: $emailBersih');
 
-    //cek email dan password ke supabase auth 
+try {
+  final response = await _db.auth.signInWithPassword(
+    email: emailBersih,
+    password: password,
+  );
+
+  print('LOGIN BERHASIL: ${response.user?.id}');
+} on AuthException catch (e) {
+  print('LOGIN GAGAL: ${e.message}');
+  return null;
+}
+        // Tes apakah akun yang login dikenali sebagai admin
     try {
-      await _db.auth.signInWithPassword(
-        email: emailBersih,
-        password: password,
-      );
-    } on AuthException {
-      return null; //email atau password salah
+      final hasilCekAdmin = await _db.rpc('is_admin');
+      print('HASIL CEK IS_ADMIN: $hasilCekAdmin');
+    } catch (e) {
+      print('ERROR CEK IS_ADMIN: $e');
     }
+
 
     //cari email itu di tabel admin dulu 
     final admin = await _db

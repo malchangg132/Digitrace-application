@@ -895,4 +895,4 @@ class _DetailAlumniState extends State<DetailAlumni> {
       ),
     );
   }
-}
+} 

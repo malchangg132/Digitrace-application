@@ -20,10 +20,8 @@ class UserService {
     await _db.from('user').update({'nama_user': nama}).eq('id_user', idUser);
   }
 
-  // <-- BARU: ubah password di tabel user
+  // ubah password akun yang sedang login lewat supabase auth 
   Future<void> ubahPassword(int idUser, String passwordBaru) async {
-    await _db
-        .from('user')
-        .update({'password_user': passwordBaru}).eq('id_user', idUser);
+    await _db.auth.updateUser(UserAttributes(password: passwordBaru));
   }
 }

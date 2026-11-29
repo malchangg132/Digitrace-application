@@ -31,6 +31,7 @@ dependencies:
   flutter:
     sdk: flutter
   supabase_flutter: ^2.18.3
+  flutter_dotenv: ^5.2.1 
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
@@ -56,6 +57,7 @@ flutter:
   uses-material-design: true
 
   assets:
+    - .env
     - assets/images/logo_digitrace.png
     - assets/images/logo2_digitrace.png
     - assets/images/terimakasih.png

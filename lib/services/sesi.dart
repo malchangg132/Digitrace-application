@@ -1,3 +1,4 @@
+import 'package:supabase_flutter/supabase_flutter.dart'; 
 import '../models/hasil_login.dart';
 
 // menyimpan siapa yang sedang login selama aplikasi terbuka
@@ -8,5 +9,6 @@ class Sesi {
 
   static void keluar() {
     akun = null;
+    Supabase.instance.client.auth.signOut(); 
   }
 }

@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 import 'dart:async';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart'; 
 import 'halaman/loginscreen.dart';
 import 'user/dashboard.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  await dotenv.load(fileName: '.env'); 
+
   await Supabase.initialize(
-    url: 'https://fxehvjphhgvyxrzvebgh.supabase.co',
-    publishableKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ4ZWh2anBoaGd2eXhyenZlYmdoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI3MTY4NjYsImV4cCI6MjEwODI5Mjg2Nn0.rZqkW0AHIx5VmUqhddgPKPNy2iihTWo1keNsfWYEees',
+    url: dotenv.env['SUPABASE_URL']!,
+    publishableKey: dotenv.env['SUPABASE_KEY']!,
   );
 
   runApp(MyApp());

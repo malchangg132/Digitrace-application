@@ -1,5 +1,10 @@
-
 import 'package:flutter/material.dart';
+import '../models/akunguru.dart';
+import '../services/guruservice.dart';
+import '../services/sesi.dart';
+import '../halaman/loginscreen.dart';
+import 'edit.profil.dart';
+import 'tntng_aplikasi.dart';
 
 void main() {
   runApp(const DigitraceApp());
@@ -25,10 +30,39 @@ class ProfilGuruPage extends StatefulWidget {
 }
 
 class _ProfilGuruPageState extends State<ProfilGuruPage> {
-  int selectedIndex = 2;
-
   final Color primaryColor = const Color(0xFF284F78);
   final Color redColor = const Color(0xFF790900);
+
+  AkunGuru? _guru;
+
+  // ambil data guru yang sedang login
+  @override
+  void initState() {
+    super.initState();
+    _ambilGuru();
+  }
+
+  Future<void> _ambilGuru() async {
+    try {
+      final data = await GuruService.ambilAkun(Sesi.akun!.id);
+      if (!mounted) return;
+      setState(() {
+        _guru = data;
+      });
+    } catch (e) {
+      debugPrint('Gagal ambil guru: $e');
+    }
+  }
+
+  // keluar akun lalu kembali ke login
+  void _keluar() {
+    Sesi.keluar();
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (context) => const Loginscreen()),
+      (route) => false,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -85,7 +119,7 @@ class _ProfilGuruPageState extends State<ProfilGuruPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Jumanik, S.Pd',
+                            _guru?.nama.isNotEmpty == true ? _guru!.nama : '-',
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.bold,
@@ -104,7 +138,7 @@ class _ProfilGuruPageState extends State<ProfilGuruPage> {
                               ),
                               const SizedBox(width: 7),
                               Text(
-                                'Guru Ipas',
+                                _guru?.jabatan.isNotEmpty == true ? _guru!.jabatan : '-',
                                 style: TextStyle(
                                   fontSize: 10,
                                   color: primaryColor,
@@ -124,7 +158,7 @@ class _ProfilGuruPageState extends State<ProfilGuruPage> {
                               ),
                               const SizedBox(width: 7),
                               Text(
-                                '009345678224',
+                                _guru?.nip.isNotEmpty == true ? _guru!.nip : '-',
                                 style: TextStyle(
                                   fontSize: 10,
                                   color: primaryColor,
@@ -186,7 +220,12 @@ class _ProfilGuruPageState extends State<ProfilGuruPage> {
                       'Ubah Profil',
                       'Atur Akun anda',
                       () {
-                        showMessage('Menu Ubah Profil');
+                        Navigator.push( 
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const EditProfilPage(),
+                          ),
+                        );
                       },
                     ),
 
@@ -197,12 +236,11 @@ class _ProfilGuruPageState extends State<ProfilGuruPage> {
                       'Tentang Aplikasi',
                       'Informasi Aplikasi',
                       () {
-                        showAboutDialog(
-                          context: context,
-                          applicationName: 'Digitrace',
-                          applicationVersion: '1.0.0',
-                          applicationLegalese:
-                              'Aplikasi pendataan dan tracer study alumni.',
+                        Navigator.push( 
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const TentangAplikasiPage(),
+                          ),
                         );
                       },
                     ),
@@ -235,7 +273,7 @@ class _ProfilGuruPageState extends State<ProfilGuruPage> {
                           TextButton(
                             onPressed: () {
                               Navigator.pop(context);
-                              showMessage('Silakan hubungkan ke halaman Login');
+                              _keluar();
                             },
                             child: const Text('Logout'),
                           ),
@@ -272,39 +310,7 @@ class _ProfilGuruPageState extends State<ProfilGuruPage> {
         ),
       ),
 
-      // BOTTOM NAVIGATION
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: selectedIndex,
-        onTap: (index) {
-          setState(() {
-            selectedIndex = index;
-          });
-        },
-        backgroundColor: const Color(0xFFF3F7EF),
-        selectedItemColor: primaryColor,
-        unselectedItemColor: const Color(0xFF6C879B),
-        selectedLabelStyle: const TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.bold,
-        ),
-        unselectedLabelStyle: const TextStyle(
-          fontSize: 10,
-        ),
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.home_outlined),
-            label: 'Beranda',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.description_outlined),
-            label: 'Data',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline),
-            label: 'Profil',
-          ),
-        ],
-      ),
+      // bottomNavigationBar dihapus, sudah ada di NavigasiGuru
     );
   }
 

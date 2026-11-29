@@ -1,5 +1,5 @@
-
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'; //
 
 void main() {
   runApp(const DigitraceApp());
@@ -27,7 +27,9 @@ class DataAlumniPage extends StatefulWidget {
 class _DataAlumniPageState extends State<DataAlumniPage> {
   final Color primaryColor = const Color(0xFF284F78);
 
-  int selectedIndex = 1;
+  final supabase = Supabase.instance.client; //
+  bool _isLoading = true; //
+
   String selectedCategory = 'Semua';
   String searchQuery = '';
 
@@ -42,16 +44,64 @@ class _DataAlumniPageState extends State<DataAlumniPage> {
     'Lainnya',
   ];
 
-  final List<Map<String, String>> alumni = [
-    {'nama': 'Nadya Ulya', 'tahun': '2019', 'jurusan': 'RPL', 'status': 'Bekerja'},
-    {'nama': 'Suendah', 'tahun': '2019', 'jurusan': 'RPL', 'status': 'Kuliah'},
-    {'nama': 'Muhammad Irfan', 'tahun': '2019', 'jurusan': 'RPL', 'status': 'Bekerja'},
-    {'nama': 'Adhon Panca', 'tahun': '2019', 'jurusan': 'RPL', 'status': 'Berwirausaha'},
-    {'nama': 'Adzamar Mahdum', 'tahun': '2019', 'jurusan': 'RPL', 'status': 'Lainnya'},
-    {'nama': 'Alvira Octiana', 'tahun': '2019', 'jurusan': 'RPL', 'status': 'Berwirausaha'},
-    {'nama': 'Alya Nasmi', 'tahun': '2019', 'jurusan': 'RPL', 'status': 'Kuliah'},
-    {'nama': 'Balqis Demes', 'tahun': '2019', 'jurusan': 'RPL', 'status': 'Kuliah'},
-  ];
+  // <-- UBAH: data dummy dihapus, sekarang diisi dari supabase
+  List<Map<String, String>> alumni = [];
+
+  //: ambil data alumni dari supabase (sama seperti admin, hanya baca)
+  Future<void> _ambilAlumni() async {
+    try {
+      final data = await supabase.from('user').select('''
+        id_user,
+        nama_user,
+        alumni (
+          tahun_lulus,
+          jurusan,
+          status_aktif
+        )
+      ''');
+
+      final hasil = <Map<String, String>>[];
+
+      for (final item in data) {
+        final rawAlumni = item['alumni'];
+
+        Map<String, dynamic> biodata = {};
+        if (rawAlumni is List && rawAlumni.isNotEmpty) {
+          biodata = Map<String, dynamic>.from(rawAlumni.first);
+        } else if (rawAlumni is Map) {
+          biodata = Map<String, dynamic>.from(rawAlumni);
+        }
+
+        final status = biodata['status_aktif']?.toString().trim() ?? '';
+
+        hasil.add({
+          'nama': item['nama_user']?.toString() ?? '-',
+          'tahun': biodata['tahun_lulus']?.toString() ?? '-',
+          'jurusan': biodata['jurusan']?.toString() ?? '-',
+          'status': status.isEmpty ? 'Belum mengisi' : status,
+        });
+      }
+
+      if (!mounted) return;
+      setState(() {
+        alumni = hasil;
+        _isLoading = false;
+      });
+    } catch (error) {
+      debugPrint('Error Supabase: $error');
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+      });
+    }
+  }
+
+  //
+  @override
+  void initState() {
+    super.initState();
+    _ambilAlumni();
+  }
 
   Color getStatusColor(String status) {
     switch (status) {
@@ -246,24 +296,31 @@ class _DataAlumniPageState extends State<DataAlumniPage> {
                         color: const Color(0xFFE9EFFF),
                         borderRadius: BorderRadius.circular(9),
                       ),
-                      child: filteredAlumni.isEmpty
+                      child: _isLoading // <-- UBAH: tambah loading
                           ? const Padding(
                               padding: EdgeInsets.all(25),
                               child: Center(
-                                child: Text(
-                                  'Data alumni tidak ditemukan',
-                                  style: TextStyle(
-                                    color: Colors.grey,
-                                    fontSize: 12,
-                                  ),
-                                ),
+                                child: CircularProgressIndicator(),
                               ),
                             )
-                          : Column(
-                              children: filteredAlumni.map((data) {
-                                return alumniCard(data);
-                              }).toList(),
-                            ),
+                          : filteredAlumni.isEmpty
+                              ? const Padding(
+                                  padding: EdgeInsets.all(25),
+                                  child: Center(
+                                    child: Text(
+                                      'Data alumni tidak ditemukan',
+                                      style: TextStyle(
+                                        color: Colors.grey,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              : Column(
+                                  children: filteredAlumni.map((data) {
+                                    return alumniCard(data);
+                                  }).toList(),
+                                ),
                     ),
                   ],
                 ),
@@ -271,38 +328,6 @@ class _DataAlumniPageState extends State<DataAlumniPage> {
             ),
           ],
         ),
-      ),
-
-      // BOTTOM NAVIGATION
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: selectedIndex,
-        onTap: (index) {
-          setState(() {
-            selectedIndex = index;
-          });
-        },
-        backgroundColor: const Color(0xFFF5F8F2),
-        selectedItemColor: primaryColor,
-        unselectedItemColor: const Color(0xFF6C879B),
-        selectedLabelStyle: const TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.bold,
-        ),
-        unselectedLabelStyle: const TextStyle(fontSize: 10),
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.home_outlined),
-            label: 'Beranda',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.description_outlined),
-            label: 'Data',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline),
-            label: 'Profil',
-          ),
-        ],
       ),
     );
   }

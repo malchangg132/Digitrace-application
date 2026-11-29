@@ -79,7 +79,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       debugPrint('Gagal ambil data dashboard: $e');
     }
 
-    // <-- UBAH: bagian hasilTracer dihapus, data sudah diambil dari supabase di atas
+    // bagian hasilTracer dihapus, data sudah diambil dari supabase di atas
   }
 
   String _capitalize(String s) =>
@@ -89,7 +89,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   // buka halaman notifikasi (icon ">" di kartu Notifikasi & Update).
   // setelah kembali, refresh supaya notif yang dihapus hilang dari preview
-  Future<void> _showAllNotifs() async { // <-- UBAH: jadi async
+  Future<void> _showAllNotifs() async { // jadi async
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -208,7 +208,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             right: 0,
             top: 0,
             child: Image.asset(
-              'assets/images/logouser.png',
+              'assets/images/terimakasih.png',
               width: 130,
               height: 118,
               fit: BoxFit.contain,
@@ -605,7 +605,7 @@ class _NotifTile extends StatelessWidget {
                 shape: BoxShape.circle,
                 color: Color(0xFFB4C3DC),
               ),
-              // <-- UBAH: ikon tetap, karena NotifData tidak punya field icon
+              // ikon tetap, karena NotifData tidak punya field icon
               child: const Icon(
                 Icons.info_outline,
                 size: 18,
@@ -638,7 +638,7 @@ class _NotifTile extends StatelessWidget {
             ),
             const SizedBox(width: 6),
             Text(
-              item.tanggal, // <-- UBAH: gantinya item.time
+              item.tanggal, // gantinya item.time
               style: const TextStyle(fontSize: 8.5, color: Color(0xFF3A4A66)),
             ),
           ],

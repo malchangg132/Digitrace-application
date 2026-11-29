@@ -1,5 +1,6 @@
-
 import 'package:flutter/material.dart';
+import '../services/guruservice.dart'; 
+import '../services/sesi.dart'; 
 
 void main() {
   runApp(const DigitraceApp());
@@ -28,19 +29,40 @@ class _EditProfilPageState extends State<EditProfilPage> {
   final Color primaryColor = const Color(0xFF284F78);
   final Color redColor = const Color(0xFF800900);
 
-  bool obscurePassword = true;
+  bool _sedangSimpan = false; 
 
-  final TextEditingController namaController =
-      TextEditingController(text: 'Jumanik');
+  // <-- UBAH: isi awal dikosongkan, nanti diisi dari supabase
+  final TextEditingController namaController = TextEditingController();
 
-  final TextEditingController jabatanController =
-      TextEditingController(text: 'Guru Ipas');
+  final TextEditingController jabatanController = TextEditingController();
 
-  final TextEditingController nipController =
-      TextEditingController(text: '009345678824');
+  final TextEditingController nipController = TextEditingController();
 
+  // <-- UBAH: password asli tidak bisa dibaca, jadi cuma tampilan bintang
   final TextEditingController passwordController =
-      TextEditingController(text: '12345678');
+      TextEditingController(text: '********');
+
+  //ambil data guru yang sedang login
+  @override
+  void initState() {
+    super.initState();
+    _ambilGuru();
+  }
+
+  
+  Future<void> _ambilGuru() async {
+    try {
+      final data = await GuruService.ambilAkun(Sesi.akun!.id);
+      if (!mounted || data == null) return;
+      setState(() {
+        namaController.text = data.nama;
+        jabatanController.text = data.jabatan;
+        nipController.text = data.nip;
+      });
+    } catch (e) {
+      debugPrint('Gagal ambil guru: $e');
+    }
+  }
 
   @override
   void dispose() {
@@ -169,7 +191,7 @@ class _EditProfilPageState extends State<EditProfilPage> {
                         Expanded(
                           child: TextField(
                             controller: passwordController,
-                            obscureText: obscurePassword,
+                            readOnly: true, //tidak diketik langsung
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
@@ -183,23 +205,7 @@ class _EditProfilPageState extends State<EditProfilPage> {
                           ),
                         ),
 
-                        // TAMPILKAN PASSWORD
-                        GestureDetector(
-                          onTap: () {
-                            setState(() {
-                              obscurePassword = !obscurePassword;
-                            });
-                          },
-                          child: Icon(
-                            obscurePassword
-                                ? Icons.visibility_off_outlined
-                                : Icons.visibility_outlined,
-                            size: 17,
-                            color: primaryColor,
-                          ),
-                        ),
-
-                        const SizedBox(width: 7),
+                        //ikon mata dihapus, password asli tidak bisa dilihat
 
                         // EDIT PASSWORD
                         GestureDetector(
@@ -230,9 +236,11 @@ class _EditProfilPageState extends State<EditProfilPage> {
                 width: double.infinity,
                 height: 40,
                 child: ElevatedButton(
-                  onPressed: () {
-                    saveProfile();
-                  },
+                  onPressed: _sedangSimpan 
+                      ? null
+                      : () {
+                          saveProfile();
+                        },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: redColor,
                     foregroundColor: Colors.white,
@@ -303,11 +311,17 @@ class _EditProfilPageState extends State<EditProfilPage> {
     );
   }
 
+  //tampilkan pesan, pakai context halaman ini
+  void _pesan(String teks) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(teks)),
+    );
+  }
+
   // DIALOG EDIT PASSWORD
   void showPasswordDialog() {
-    final controller = TextEditingController(
-      text: passwordController.text,
-    );
+    final controller = TextEditingController(); // mulai kosong
 
     showDialog(
       context: context,
@@ -333,11 +347,20 @@ class _EditProfilPageState extends State<EditProfilPage> {
               child: const Text('Batal'),
             ),
             ElevatedButton(
-              onPressed: () {
-                setState(() {
-                  passwordController.text = controller.text;
-                });
+              onPressed: () async { //simpan ke supabase auth
+                final baru = controller.text;
+                if (baru.length < 6) {
+                  _pesan('Password minimal 6 karakter');
+                  return;
+                }
                 Navigator.pop(context);
+                try {
+                  await GuruService.ubahPassword(baru);
+                  _pesan('Password berhasil diubah');
+                } catch (e) {
+                  debugPrint('Gagal ubah password: $e');
+                  _pesan('Gagal ubah password, coba password lain');
+                }
               },
               child: const Text('Simpan'),
             ),
@@ -348,11 +371,29 @@ class _EditProfilPageState extends State<EditProfilPage> {
   }
 
   // SIMPAN PROFIL
-  void saveProfile() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Data profil berhasil disimpan!'),
-      ),
-    );
+  Future<void> saveProfile() async { 
+    setState(() => _sedangSimpan = true);
+    try {
+      final berhasil = await GuruService.perbarui(
+        id: Sesi.akun!.id,
+        nama: namaController.text,
+        jabatan: jabatanController.text,
+        nip: nipController.text,
+      );
+      if (!mounted) return;
+      setState(() => _sedangSimpan = false);
+
+      if (berhasil) {
+        _pesan('Data profil berhasil disimpan!');
+        Navigator.pop(context, true); // kembali ke profil, kirim tanda berhasil
+      } else {
+        _pesan('Gagal menyimpan, pastikan NIP hanya angka');
+      }
+    } catch (e) {
+      debugPrint('Gagal simpan profil: $e');
+      if (!mounted) return;
+      setState(() => _sedangSimpan = false);
+      _pesan('Gagal menyimpan, coba lagi');
+    }
   }
 }

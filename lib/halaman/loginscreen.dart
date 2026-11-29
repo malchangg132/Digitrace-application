@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:digitrace/admin/bottombar.dart';
 import 'package:digitrace/user/bottombar.dart'; 
-import 'package:digitrace/guru/dash_guru.dart'; 
+import 'package:digitrace/guru/bottombar.dart'; 
 import '../services/login_service.dart';
 import '../services/sesi.dart';
 
@@ -78,7 +78,7 @@ class _LoginscreenState extends State<Loginscreen> {
       } else if (hasil.role == 'guru') { 
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (context) => const DashGuru()), 
+          MaterialPageRoute(builder: (context) => const NavigasiGuru()), 
         );
       } else {
         // role guru, halamannya belum dibuat

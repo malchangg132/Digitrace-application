@@ -16,10 +16,10 @@ class _GrafikState extends State<Grafik> {
   static const status = ['Bekerja', 'Kuliah', 'Wirausaha', 'Lainnya'];
   static const label = ['Bekerja', 'Kuliah', 'Berwirausaha', 'Lainnya'];
   static const warna = [
-    Color.fromARGB(255, 163, 202, 238),
-    Color.fromARGB(255, 246, 244, 217),
-    Color.fromARGB(255, 201, 231, 206),
-    Color.fromARGB(255, 129, 166, 210),
+    Color(0xFFFFC107), 
+    Color(0xFFE53935), 
+    Color(0xFF43A047), 
+    Color(0xFF1E88E5),
   ];
   static const garis = Color(0xFF8FA8C8);
 

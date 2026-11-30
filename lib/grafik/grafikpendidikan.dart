@@ -16,10 +16,10 @@ class _GrafikpendidikanState extends State<Grafikpendidikan> {
   // nama di database sama dengan label tampilan
   static const jenjang = ['D1', 'D2', 'D3', 'S1'];
   static const warna = [
-    Color.fromARGB(255, 217, 230, 252),
-    Color.fromARGB(255, 240, 240, 225),
-    Color.fromARGB(255, 214, 229, 205),
-    Color.fromARGB(255, 163, 175, 195),
+    Color(0xFFFB8C00), 
+    Color(0xFF8E24AA), 
+    Color(0xFF00ACC1), 
+    Color(0xFF3949AB),
   ];
   static const garis = Color(0xFF8FA8C8);
 

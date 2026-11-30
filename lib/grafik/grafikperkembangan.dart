@@ -3,246 +3,140 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class Grafik extends StatefulWidget {
-  const Grafik({ Key? key }) : super(key: key);
+  const Grafik({super.key});
 
   @override
-  _GrafikState createState() => _GrafikState();
+  State<Grafik> createState() => _GrafikState();
 }
 
 class _GrafikState extends State<Grafik> {
+  SupabaseClient get supabase => Supabase.instance.client;
+  late Future<List<int>> _data;
 
-  final supabase = Supabase.instance.client;
-  late Future<Map<String, int>> _dataGrafik;
+  static const status = ['Bekerja', 'Kuliah', 'Wirausaha', 'Lainnya'];
+  static const label = ['Bekerja', 'Kuliah', 'Berwirausaha', 'Lainnya'];
+  static const warna = [
+    Color.fromARGB(255, 163, 202, 238),
+    Color.fromARGB(255, 246, 244, 217),
+    Color.fromARGB(255, 201, 231, 206),
+    Color.fromARGB(255, 129, 166, 210),
+  ];
+  static const garis = Color(0xFF8FA8C8);
+
   @override
-    void initState() {
-      super.initState();
-      _dataGrafik = _ambilDataGrafik();
-    }
+  void initState() {
+    super.initState();
+    _data = _ambilData();
+  }
 
-  //mengambil jumlah alumni berdasarkan 4 status
-  Future<Map<String, int>> _ambilDataGrafik() async {
-    final bekerja = await supabase
+  // hasil: [bekerja, kuliah, wirausaha, lainnya]
+  Future<List<int>> _ambilData() async {
+    final rows = await supabase
         .from('alumni')
-        .select('id_user')
-        .eq('status_aktif', 'Bekerja');
+        .select('status_aktif')
+        .range(0, 4999);
 
-    final kuliah = await supabase
-        .from('alumni')
-        .select('id_user')
-        .eq('status_aktif', 'Kuliah');
+    String norm(dynamic v) => (v ?? '').toString().trim().toLowerCase();
 
-    final wirausaha = await supabase
-        .from('alumni')
-        .select('id_user')
-        .eq('status_aktif', 'Wirausaha');
-
-    final lainnya = await supabase
-        .from('alumni')
-        .select('id_user')
-        .eq('status_aktif', 'Lainnya');
-
-    return {
-      'bekerja': bekerja.length,
-      'kuliah': kuliah.length,
-      'wirausaha': wirausaha.length,
-      'lainnya': lainnya.length,
-    };
+    return status
+        .map((s) => rows.where((r) => norm(r['status_aktif']) == norm(s)).length)
+        .toList();
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<Map<String, int>>(
-  future: _dataGrafik,
-  builder: (context, snapshot) {
-    if (snapshot.connectionState == ConnectionState.waiting) {
-      return const Center(
-        child: CircularProgressIndicator(),
-      );
-    }
+    return FutureBuilder<List<int>>(
+      future: _data,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const SizedBox(
+            height: 150,
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (snapshot.hasError) {
+          return Text('Gagal mengambil data grafik: ${snapshot.error}');
+        }
 
-    if (snapshot.hasError) {
-      return Text('Gagal mengambil data grafik: ${snapshot.error}');
-    }
+        final data = snapshot.data ?? [0, 0, 0, 0];
+        final total = data.fold<int>(0, (a, b) => a + b);
 
-    if (!snapshot.hasData || snapshot.data == null) {
-      return const Text('Data grafik tidak ditemukan');
-    }
-
-    final data = snapshot.data!;
-
-    final total = data['bekerja']! +
-        data['kuliah']! +
-        data['wirausaha']! +
-        data['lainnya']!;
-
-    double persentase(int jumlah) {
-      if (total == 0) return 0;
-      return jumlah / total * 100;
-    }
-
-    return Align(
-  alignment: Alignment.centerLeft,
-  child: SizedBox(
-    height: 250,
-    width: double.infinity,
-    child: Row(
-      children: [
-        // Grafik lingkaran
-        SizedBox(
-          height: 250,
-          width: 250,
-          child: PieChart(
-            PieChartData(
-              centerSpaceRadius: 0,
-              sections: [
-                PieChartSectionData(
-                value: data['bekerja']!.toDouble(),
-                color: const Color.fromARGB(255, 163, 202, 238),
-                radius: 100,
+        return Row(
+          children: [
+            // Donut
+            SizedBox(
+              height: 140,
+              width: 140,
+              child: PieChart(
+                PieChartData(
+                  centerSpaceRadius: 36,
+                  sectionsSpace: 0,
+                  sections: total == 0
+                      ? [
+                          PieChartSectionData(
+                            value: 1,
+                            color: Colors.grey.shade200,
+                            title: '',
+                            radius: 28,
+                          ),
+                        ]
+                      : List.generate(data.length, (i) {
+                          return PieChartSectionData(
+                            value: data[i].toDouble(),
+                            color: warna[i],
+                            title: '', // hilangkan tulisan angka di irisan
+                            radius: 28,
+                            borderSide:
+                                const BorderSide(color: garis, width: 0.8),
+                          );
+                        }),
+                ),
               ),
-              PieChartSectionData(
-                value: data['kuliah']!.toDouble(),
-                color: const Color.fromARGB(255, 246, 244, 217),
-                radius: 100,
-              ),
-              PieChartSectionData(
-                value: data['wirausaha']!.toDouble(),
-                color: const Color.fromARGB(255, 201, 231, 206),
-                radius: 100,
-              ),
-              PieChartSectionData(
-                value: data['lainnya']!.toDouble(),
-                color: const Color.fromARGB(255, 129, 166, 210),
-                radius: 100,
-              ),
-              ],
             ),
-          ),
-        ),
+            const SizedBox(width: 12),
 
-        const SizedBox(width: 15),
-
-        // Tempat keterangan
-        Expanded(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      color: const Color.fromARGB(255, 163, 202, 238),
-                      shape: BoxShape.rectangle
+            // Legenda (memakai sisa lebar layar)
+            Expanded(
+              child: Column(
+                children: List.generate(data.length, (i) {
+                  final persen = total == 0 ? 0.0 : data[i] / total * 100;
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 12,
+                          height: 12,
+                          decoration: BoxDecoration(
+                            color: warna[i],
+                            border: Border.all(color: garis),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            label[i],
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
+                        Text('${data[i]}',
+                            style: const TextStyle(fontSize: 12)),
+                        const SizedBox(width: 6),
+                        Text(
+                          '${persen.toStringAsFixed(1)}%',
+                          style: const TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.bold),
+                        ),
+                      ],
                     ),
-                  ),
-
-                  const SizedBox(width: 8),
-                  const Text(
-                      'Bekerja',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                  
-                  const SizedBox(width: 50),
-                    Text(
-                    '${persentase(data['bekerja']!).toStringAsFixed(1)}%',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
+                  );
+                }),
               ),
-
-              const SizedBox(height: 8,),
-              //keterangan kuliah
-              Row(
-                children: [
-                  Container(
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      color: const Color.fromARGB(255, 246, 244, 217),
-                      shape: BoxShape.rectangle,
-                    ),
-                  ),
-
-                  const SizedBox(width: 8,),
-                  const Text('Kuliah',
-                    style:TextStyle(fontSize: 12),
-                    ),
-
-                    const SizedBox(width: 57),
-                    Text('${persentase(data['kuliah']!).toStringAsFixed(1)}%',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold
-                    ),)
-                ],
-              ),
-
-              const SizedBox(height: 8,),
-
-              //keterangan berwirausaha
-              Row(
-                children: [
-                  Container(
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      color: const Color.fromARGB(255, 201, 231, 206),
-                      shape: BoxShape.rectangle
-                    ),
-                  ),
-
-                  const SizedBox(width: 8,),
-                  const Text('Berwirausaha',
-                    style: TextStyle(fontSize: 12,),
-                    ),
-                  
-                  const SizedBox(width: 15,),
-                  Text('${persentase(data['wirausaha']!).toStringAsFixed(1)}%',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold
-                  ),),
-                ],
-              ),
-
-              const SizedBox(height: 8,),
-
-              //keterangan lainnya
-              Row(
-                children: [
-                  Container(
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      color: const Color.fromARGB(255, 129, 166, 210),
-                      shape: BoxShape.rectangle,
-                    ),
-                  ),
-                  const SizedBox(width: 8,),
-                  const Text('Lainnya', style: TextStyle(fontSize: 12,),
-                    ),
-
-                  const SizedBox(width: 50,),
-                  Text('${persentase(data['lainnya']!).toStringAsFixed(1)}%',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                  ),),
-                ],
-              )
-            ],
-          ),
-        ),
-      ],
-    ),
-  ),
-  );
-  },
+            ),
+          ],
+        );
+      },
     );
   }
 }

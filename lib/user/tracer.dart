@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:digitrace/services/sesi.dart';
@@ -250,8 +249,7 @@ final tracer = TracerStudy(
 
     // Data biodata yang disimpan ke tabel alumni.
     final biodata = {
-      'nama': _teks('nama'),
-      'email': _teks('email'),
+      
       'tempattanggal_lahir': _teks('ttl'),
       'tahun_lulus': int.tryParse(_c['lulus']!.text.trim()),
       'jurusan': _teks('jurusan'),

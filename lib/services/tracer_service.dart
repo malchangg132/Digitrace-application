@@ -1,4 +1,3 @@
-
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/tracer_study.dart';
 
@@ -64,14 +63,27 @@ class TracerService {
     };
   }
 
-  // Menyimpan tracer study baru dan biodata alumni
+  // Menyimpan tracer study dan biodata alumni
   Future<void> simpan(
     TracerStudy tracer, {
     required Map<String, dynamic> biodata,
   }) async {
-    await _db
-        .from('tracer_study')
-        .insert(_dataTracer(tracer));
+    //cek dulu apakah alumni ini sudah punya tracer study
+    final lama = await ambil(tracer.idUser);
+
+    if (lama != null && lama.idTracer != null) {
+      // sudah ada, timpa data lama supaya tidak dobel
+      await _db
+          .from('tracer_study')
+          .update(_dataTracer(tracer))
+          .eq('id_tracer', lama.idTracer!)
+          .eq('id_user', tracer.idUser);
+    } else {
+      // belum ada, buat baru
+      await _db
+          .from('tracer_study')
+          .insert(_dataTracer(tracer));
+    }
 
     final dataAlumni = {
       ...biodata,

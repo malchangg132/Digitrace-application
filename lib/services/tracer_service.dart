@@ -108,11 +108,31 @@ class TracerService {
     //cek dulu apakah alumni ini sudah punya tracer study
     final lama = await ambil(tracer.idUser);
 
+    // gabungkan data lama dan baru supaya data yang lama tidak terhapus saat isi form berbeda
+    TracerStudy gabungan = tracer;
+    if (lama != null) {
+      gabungan = TracerStudy(
+        idUser: tracer.idUser,
+        idTracer: lama.idTracer,
+        statusAktif: tracer.statusAktif ?? lama.statusAktif,
+        jenjangPendidikan: tracer.jenjangPendidikan ?? lama.jenjangPendidikan,
+        statusPendidikan: tracer.statusPendidikan ?? lama.statusPendidikan,
+        namaUniversitas: tracer.namaUniversitas ?? lama.namaUniversitas,
+        programStudy: tracer.programStudy ?? lama.programStudy,
+        tahunMasuk: tracer.tahunMasuk ?? lama.tahunMasuk,
+        statusPekerjaan: tracer.statusPekerjaan ?? lama.statusPekerjaan,
+        namaPerusahaan: tracer.namaPerusahaan ?? lama.namaPerusahaan,
+        posisiJabatan: tracer.posisiJabatan ?? lama.posisiJabatan,
+        bidangPekerjaan: tracer.bidangPekerjaan ?? lama.bidangPekerjaan,
+        lokasiPekerjaan: tracer.lokasiPekerjaan ?? lama.lokasiPekerjaan,
+      );
+    }
+
     if (lama != null && lama.idTracer != null) {
       // sudah ada, timpa data lama supaya tidak dobel
       await _db
           .from('tracer_study')
-          .update(_dataTracer(tracer))
+          .update(_dataTracer(gabungan)) //  pakai data gabungan
           .eq('id_tracer', lama.idTracer!)
           .eq('id_user', tracer.idUser);
     } else {
@@ -124,7 +144,7 @@ class TracerService {
 
     final dataAlumni = {
       ...biodata,
-      ..._dataTracerAlumni(tracer),
+      ..._dataTracerAlumni(gabungan), //  pakai data gabungan
       'id_user': tracer.idUser,
     };
 

@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:digitrace/services/sesi.dart';
@@ -62,7 +61,6 @@ class _TracerScreenState extends State<TracerScreen> {
         'jurusan',
         'hp',
         'alamat',
-        // 'status' dihapus, status tidak wajib
         if (_statusDipilih == 'Kuliah') ...[
           'pendidikan',
           'universitas',
@@ -76,7 +74,9 @@ class _TracerScreenState extends State<TracerScreen> {
   AutovalidateMode _autovalidate = AutovalidateMode.disabled;
 
   String? _statusDipilih;
-  String? _statusPendidikanDipilih; 
+  String? _statusPendidikanDipilih;
+  String? _jurusanDipilih; 
+  String? _jenjangDipilih; 
 
   final Map<String, TextEditingController> _c = {
     for (final n in _fieldNames) n: TextEditingController(),
@@ -117,6 +117,7 @@ class _TracerScreenState extends State<TracerScreen> {
 
     return null;
   }
+
 
   String? _hp(String? v) {
     final r = _req(v, 'Nomor HP');
@@ -235,6 +236,7 @@ final tracer = TracerStudy(
 
     // Data biodata yang disimpan ke tabel alumni.
     final biodata = {
+      
       'tempattanggal_lahir': _teks('ttl'),
       'tahun_lulus': int.tryParse(_c['lulus']!.text.trim()),
       'jurusan': _teks('jurusan'),
@@ -365,6 +367,7 @@ final tracer = TracerStudy(
 
                       _SectionCard(
                         children: [
+                          
                           _f(
                             'ttl',
                             'Tempat, Tanggal lahir',
@@ -383,11 +386,63 @@ final tracer = TracerStudy(
                             ],
                           ),
                           _gap(),
-                          _f(
-                            'jurusan',
+
+                          // jurusan jadi dropdown 
+                          const Text(
                             'Jurusan',
-                            'Rekayasa Perangkat Lunak',
-                            cap: TextCapitalization.words,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: Color(0xFF2F5A8A),
+                              height: 1.2,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          DropdownButtonFormField<String>(
+                            key: _k['jurusan'],
+                            initialValue: _jurusanDipilih,
+                            isExpanded: true,
+                            autovalidateMode: _autovalidate,
+                            decoration: InputDecoration(
+                              hintText: 'Pilih Jurusan',
+                              hintStyle: const TextStyle(
+                                fontSize: 10,
+                                color: Color(0xFFB4BAC5),
+                              ),
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 14,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            validator: (value) =>
+                                value == null ? 'Jurusan wajib dipilih' : null,
+                            items: const [
+                              DropdownMenuItem(
+                                value: 'Mekatronika',
+                                child: Text('Mekatronika'),
+                              ),
+                              DropdownMenuItem(
+                                value: 'Rekayasa Perangkat Lunak',
+                                child: Text('Rekayasa Perangkat Lunak'),
+                              ),
+                              DropdownMenuItem(
+                                value: 'Teknik Komputer dan Jaringan',
+                                child: Text('Teknik Komputer dan Jaringan'),
+                              ),
+                              DropdownMenuItem(
+                                value: 'Elektronika Industri',
+                                child: Text('Elektronika Industri'),
+                              ),
+                            ],
+                            onChanged: (value) {
+                              setState(() {
+                                _jurusanDipilih = value;
+                                _c['jurusan']!.text = value ?? '';
+                              });
+                            },
                           ),
                         ],
                       ),
@@ -398,6 +453,7 @@ final tracer = TracerStudy(
 
                       _SectionCard(
                         children: [
+                         
                           _f(
                             'hp',
                             'Nomor HP',
@@ -432,7 +488,7 @@ final tracer = TracerStudy(
                             borderRadius: BorderRadius.circular(10),
                           ),
                         ),
-                        
+                        // validator "Status wajib dipilih" dihapus
                         items: const [
                           DropdownMenuItem(
                             value: 'Bekerja',
@@ -466,10 +522,63 @@ final tracer = TracerStudy(
 
                         _SectionCard(
                           children: [
-                            _f(
-                              'pendidikan',
+                            // jenjang pendidikan jadi dropdown 
+                            const Text(
                               'Jenjang Pendidikan',
-                              'Contoh: S1, D3, D4',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: Color(0xFF2F5A8A),
+                                height: 1.2,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            DropdownButtonFormField<String>(
+                              key: _k['pendidikan'],
+                              initialValue: _jenjangDipilih,
+                              isExpanded: true,
+                              autovalidateMode: _autovalidate,
+                              decoration: InputDecoration(
+                                hintText: 'Pilih Jenjang Pendidikan',
+                                hintStyle: const TextStyle(
+                                  fontSize: 10,
+                                  color: Color(0xFFB4BAC5),
+                                ),
+                                isDense: true,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 14,
+                                ),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                              validator: (value) => value == null
+                                  ? 'Jenjang pendidikan wajib dipilih'
+                                  : null,
+                              items: const [
+                                DropdownMenuItem(
+                                  value: 'D1',
+                                  child: Text('D1'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'D2',
+                                  child: Text('D2'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'D3',
+                                  child: Text('D3'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'S1',
+                                  child: Text('S1'),
+                                ),
+                              ],
+                              onChanged: (value) {
+                                setState(() {
+                                  _jenjangDipilih = value;
+                                  _c['pendidikan']!.text = value ?? '';
+                                });
+                              },
                             ),
                             _gap(),
                             _f(
@@ -499,7 +608,7 @@ final tracer = TracerStudy(
                             ),
                             _gap(),
 
-                            // status pendidikan jadi dropdown 
+                            // status pendidikan jadi dropdown
                             const Text(
                               'Status Pendidikan',
                               style: TextStyle(
@@ -560,13 +669,7 @@ final tracer = TracerStudy(
 
                         _SectionCard(
                           children: [
-                            _f(
-                              'statusKerja',
-                              'Status saat ini',
-                              'Contoh: Sudah Bekerja',
-                              required: false,
-                            ),
-                            _gap(),
+                            // field "Status saat ini" dihapus 
                             _f(
                               'perusahaan',
                               'Nama Perusahaan',

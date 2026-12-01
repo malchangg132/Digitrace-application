@@ -1,8 +1,8 @@
-
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:digitrace/services/sesi.dart';
 import 'package:digitrace/services/tracer_service.dart';
+import 'package:digitrace/services/user_service.dart';
 import 'package:digitrace/models/tracer_study.dart';
 
 class RiwayatScreen extends StatefulWidget {
@@ -17,6 +17,8 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
 
   List<TracerStudy> _daftarRiwayat = [];
   Map<String, dynamic>? _biodata;
+  String? _namaAkun;
+  String? _emailAkun;
   bool _loading = true;
 
   @override
@@ -53,11 +55,16 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
           .eq('id_user', sesi.id)
           .maybeSingle();
 
+      // nama dan email diambil dari akun, sama seperti halaman profil
+      final akun = await UserService().ambilAkun(sesi.id);
+
       if (!mounted) return;
 
       setState(() {
         _daftarRiwayat = daftarTracer;
         _biodata = dataBiodata;
+        _namaAkun = akun?.namaUser;
+        _emailAkun = akun?.emailUser;
         _loading = false;
       });
     } catch (e) {
@@ -180,14 +187,11 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
     alamat.dispose();
   }
 
-  // EDIT RIWAYAT TRACER
-  Future<void> _editTracer(TracerStudy tracer) async {
+  // EDIT RIWAYAT PENDIDIKAN (hanya data pendidikan) 
+  Future<void> _editPendidikan(TracerStudy tracer) async {
     final sesi = Sesi.akun;
     if (sesi == null) return;
 
-    final status = TextEditingController(
-      text: tracer.statusAktif ?? '',
-    );
     final jenjang = TextEditingController(
       text: tracer.jenjangPendidikan ?? '',
     );
@@ -203,41 +207,28 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
     final tahunMasuk = TextEditingController(
       text: tracer.tahunMasuk?.toString() ?? '',
     );
-    final statusPekerjaan = TextEditingController(
-      text: tracer.statusPekerjaan ?? '',
-    );
-    final perusahaan = TextEditingController(
-      text: tracer.namaPerusahaan ?? '',
-    );
-    final posisi = TextEditingController(
-      text: tracer.posisiJabatan ?? '',
-    );
-    final bidang = TextEditingController(
-      text: tracer.bidangPekerjaan ?? '',
-    );
-    final lokasi = TextEditingController(
-      text: tracer.lokasiPekerjaan ?? '',
-    );
 
     final hasil = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Edit Riwayat Tracer'),
+        title: const Text('Edit Riwayat Pendidikan'),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _field(status, 'Status Alumni'),
-              _field(jenjang, 'Jenjang pendidikan'),
-              _dropdownStatusPendidikan(statusPendidikan), 
+              _dropdown(
+                jenjang,
+                'Jenjang pendidikan',
+                const ['D1', 'D2', 'D3', 'S1'],
+              ),
+              _dropdown(
+                statusPendidikan,
+                'Status Pendidikan',
+                const ['Aktif', 'Cuti', 'Sudah Lulus'],
+              ),
               _field(universitas, 'Nama universitas'),
               _field(prodi, 'Program studi'),
               _field(tahunMasuk, 'Tahun masuk'),
-              _field(statusPekerjaan, 'Status Pekerjaan'),
-              _field(perusahaan, 'Nama perusahaan'),
-              _field(posisi, 'Posisi/jabatan'),
-              _field(bidang, 'Bidang pekerjaan'),
-              _field(lokasi, 'Lokasi pekerjaan'),
             ],
           ),
         ),
@@ -262,20 +253,118 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
           throw Exception('Tahun masuk harus berupa angka');
         }
 
+        // data pekerjaan dibawa apa adanya, yang berubah cuma pendidikan
         final tracerBaru = TracerStudy(
           idUser: sesi.id,
           idTracer: tracer.idTracer,
-          statusAktif: status.text.trim(),
-
-          // Data pendidikan
+          statusAktif: tracer.statusAktif,
           jenjangPendidikan: jenjang.text.trim(),
           statusPendidikan: statusPendidikan.text.trim(),
           namaUniversitas: universitas.text.trim(),
           programStudy: prodi.text.trim(),
           tahunMasuk: tahun,
+          statusPekerjaan: tracer.statusPekerjaan,
+          namaPerusahaan: tracer.namaPerusahaan,
+          posisiJabatan: tracer.posisiJabatan,
+          bidangPekerjaan: tracer.bidangPekerjaan,
+          lokasiPekerjaan: tracer.lokasiPekerjaan,
+        );
 
-          // Data pekerjaan
-          statusPekerjaan: statusPekerjaan.text.trim(),
+        await TracerService().editRiwayat(tracerBaru);
+        await _ambilData();
+
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Riwayat pendidikan berhasil diperbarui'),
+          ),
+        );
+      } catch (e) {
+        debugPrint('ERROR EDIT PENDIDIKAN: $e');
+
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal mengubah riwayat: $e')),
+        );
+      }
+    }
+
+    jenjang.dispose();
+    statusPendidikan.dispose();
+    universitas.dispose();
+    prodi.dispose();
+    tahunMasuk.dispose();
+  }
+
+  // EDIT RIWAYAT PEKERJAAN (hanya data pekerjaan) 
+  Future<void> _editPekerjaan(TracerStudy tracer) async {
+    final sesi = Sesi.akun;
+    if (sesi == null) return;
+
+    final status = TextEditingController(
+      text: tracer.statusAktif ?? '',
+    );
+    final perusahaan = TextEditingController(
+      text: tracer.namaPerusahaan ?? '',
+    );
+    final posisi = TextEditingController(
+      text: tracer.posisiJabatan ?? '',
+    );
+    final bidang = TextEditingController(
+      text: tracer.bidangPekerjaan ?? '',
+    );
+    final lokasi = TextEditingController(
+      text: tracer.lokasiPekerjaan ?? '',
+    );
+
+    final hasil = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Edit Riwayat Pekerjaan'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _dropdown(
+                status,
+                'Status Alumni',
+                const ['Kuliah', 'Bekerja', 'Wirausaha', 'Lainnya'],
+              ),
+              _field(perusahaan, 'Nama perusahaan'),
+              _field(posisi, 'Posisi/jabatan'),
+              _field(bidang, 'Bidang pekerjaan'),
+              _field(lokasi, 'Lokasi pekerjaan'),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+
+    if (hasil == true) {
+      try {
+        // data pendidikan dibawa apa adanya, yang berubah cuma pekerjaan
+        final tracerBaru = TracerStudy(
+          idUser: sesi.id,
+          idTracer: tracer.idTracer,
+          statusAktif: status.text.trim(),
+          jenjangPendidikan: tracer.jenjangPendidikan,
+          statusPendidikan: tracer.statusPendidikan,
+          namaUniversitas: tracer.namaUniversitas,
+          programStudy: tracer.programStudy,
+          tahunMasuk: tracer.tahunMasuk,
+          statusPekerjaan: tracer.statusPekerjaan,
           namaPerusahaan: perusahaan.text.trim(),
           posisiJabatan: posisi.text.trim(),
           bidangPekerjaan: bidang.text.trim(),
@@ -289,11 +378,11 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
 
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Riwayat berhasil diperbarui'),
+            content: Text('Riwayat pekerjaan berhasil diperbarui'),
           ),
         );
       } catch (e) {
-        debugPrint('ERROR EDIT RIWAYAT: $e');
+        debugPrint('ERROR EDIT PEKERJAAN: $e');
 
         if (!mounted) return;
 
@@ -304,20 +393,14 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
     }
 
     status.dispose();
-    jenjang.dispose();
-    statusPendidikan.dispose();
-    universitas.dispose();
-    prodi.dispose();
-    tahunMasuk.dispose();
-    statusPekerjaan.dispose();
     perusahaan.dispose();
     posisi.dispose();
     bidang.dispose();
     lokasi.dispose();
   }
 
-  // HAPUS RIWAYAT TRACER
-  Future<void> _hapusTracer(TracerStudy tracer) async {
+  // HAPUS RIWAYAT PENDIDIKAN (hanya mengosongkan data pendidikan) 
+  Future<void> _hapusPendidikan(TracerStudy tracer) async {
     final sesi = Sesi.akun;
 
     if (sesi == null || tracer.idTracer == null) return;
@@ -325,9 +408,9 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
     final konfirmasi = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Hapus Riwayat'),
+        title: const Text('Hapus Riwayat Pendidikan'),
         content: const Text(
-          'Apakah kamu yakin ingin menghapus riwayat tracer study ini?',
+          'Apakah kamu yakin ingin menghapus data pendidikan ini?',
         ),
         actions: [
           TextButton(
@@ -348,22 +431,104 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
 
     if (konfirmasi == true) {
       try {
-        await TracerService().hapusRiwayat(
-          tracer.idTracer!,
-          sesi.id,
+        final tracerBaru = TracerStudy(
+          idUser: sesi.id,
+          idTracer: tracer.idTracer,
+          statusAktif: tracer.statusAktif,
+          jenjangPendidikan: null,
+          statusPendidikan: null,
+          namaUniversitas: null,
+          programStudy: null,
+          tahunMasuk: null,
+          statusPekerjaan: tracer.statusPekerjaan,
+          namaPerusahaan: tracer.namaPerusahaan,
+          posisiJabatan: tracer.posisiJabatan,
+          bidangPekerjaan: tracer.bidangPekerjaan,
+          lokasiPekerjaan: tracer.lokasiPekerjaan,
         );
 
+        await TracerService().editRiwayat(tracerBaru);
         await _ambilData();
 
         if (!mounted) return;
 
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Riwayat berhasil dihapus'),
+            content: Text('Riwayat pendidikan berhasil dihapus'),
           ),
         );
       } catch (e) {
-        debugPrint('ERROR HAPUS RIWAYAT: $e');
+        debugPrint('ERROR HAPUS PENDIDIKAN: $e');
+
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal menghapus riwayat: $e')),
+        );
+      }
+    }
+  }
+
+  // HAPUS RIWAYAT PEKERJAAN (hanya mengosongkan data pekerjaan) 
+  Future<void> _hapusPekerjaan(TracerStudy tracer) async {
+    final sesi = Sesi.akun;
+
+    if (sesi == null || tracer.idTracer == null) return;
+
+    final konfirmasi = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Hapus Riwayat Pekerjaan'),
+        content: const Text(
+          'Apakah kamu yakin ingin menghapus data pekerjaan ini?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (konfirmasi == true) {
+      try {
+        final tracerBaru = TracerStudy(
+          idUser: sesi.id,
+          idTracer: tracer.idTracer,
+          statusAktif: null,
+          jenjangPendidikan: tracer.jenjangPendidikan,
+          statusPendidikan: tracer.statusPendidikan,
+          namaUniversitas: tracer.namaUniversitas,
+          programStudy: tracer.programStudy,
+          tahunMasuk: tracer.tahunMasuk,
+          statusPekerjaan: null,
+          namaPerusahaan: null,
+          posisiJabatan: null,
+          bidangPekerjaan: null,
+          lokasiPekerjaan: null,
+        );
+
+        await TracerService().editRiwayat(tracerBaru);
+        await _ambilData();
+
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Riwayat pekerjaan berhasil dihapus'),
+          ),
+        );
+      } catch (e) {
+        debugPrint('ERROR HAPUS PEKERJAAN: $e');
 
         if (!mounted) return;
 
@@ -393,27 +558,26 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
     );
   }
 
-  // DROPDOWN STATUS PENDIDIKAN DI DIALOG
-  Widget _dropdownStatusPendidikan(TextEditingController controller) {
-    const pilihan = ['Aktif', 'Cuti', 'Sudah Lulus'];
-
+  // DROPDOWN DI DIALOG (dipakai untuk status pendidikan, jenjang, status alumni) 
+  Widget _dropdown(
+    TextEditingController controller,
+    String label,
+    List<String> pilihan,
+  ) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: DropdownButtonFormField<String>(
         // kalau isi lama tidak ada di pilihan, dropdown dikosongkan dulu
         initialValue:
             pilihan.contains(controller.text) ? controller.text : null,
-        decoration: const InputDecoration(
-          labelText: 'Status Pendidikan',
-          border: OutlineInputBorder(),
+        isExpanded: true,
+        decoration: InputDecoration(
+          labelText: label,
+          border: const OutlineInputBorder(),
         ),
-        items: const [
-          DropdownMenuItem(value: 'Aktif', child: Text('Aktif')),
-          DropdownMenuItem(value: 'Cuti', child: Text('Cuti')),
-          DropdownMenuItem(
-            value: 'Sudah Lulus',
-            child: Text('Sudah Lulus'),
-          ),
+        items: [
+          for (final p in pilihan)
+            DropdownMenuItem(value: p, child: Text(p)),
         ],
         onChanged: (value) {
           controller.text = value ?? '';
@@ -490,11 +654,11 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
                         rows: [
                           (
                             'Nama',
-                            _isi(_biodata?['nama']?.toString()),
+                            _isi(_namaAkun),
                           ),
                           (
                             'Email',
-                            _isi(_biodata?['email']?.toString()),
+                            _isi(_emailAkun),
                           ),
                           (
                             'Tempat, tanggal lahir',
@@ -548,7 +712,10 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
                         padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
                         child: _InfoCard(
                           icon: Icons.menu_book_outlined,
-                          action: _aksiRiwayat(tracer),
+                          action: _aksiRiwayat(
+                            onEdit: () => _editPendidikan(tracer), 
+                            onHapus: () => _hapusPendidikan(tracer), 
+                          ),
                           rows: [
                             (
                               'Jenjang pendidikan',
@@ -591,15 +758,16 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
                         padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
                         child: _InfoCard(
                           icon: Icons.work_outline,
+                          action: _aksiRiwayat(
+                            onEdit: () => _editPekerjaan(tracer), 
+                            onHapus: () => _hapusPekerjaan(tracer), 
+                          ),
                           rows: [
                             (
                               'Status Alumni',
                               _isi(tracer.statusAktif),
                             ),
-                            (
-                              'Status Pekerjaan',
-                              _isi(tracer.statusPekerjaan),
-                            ),
+                            // baris "Status Pekerjaan" dihapus 
                             (
                               'Nama Perusahaan',
                               _isi(tracer.namaPerusahaan),
@@ -627,14 +795,17 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
     );
   }
 
-  // TOMBOL EDIT DAN HAPUS
-  Widget _aksiRiwayat(TracerStudy tracer) {
+  // TOMBOL EDIT DAN HAPUS (sekarang dipakai tiap card) 
+  Widget _aksiRiwayat({
+    required VoidCallback onEdit,
+    required VoidCallback onHapus,
+  }) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         IconButton(
           tooltip: 'Edit riwayat',
-          onPressed: () => _editTracer(tracer),
+          onPressed: onEdit,
           icon: const Icon(
             Icons.edit,
             color: Color(0xFF244B73),
@@ -643,7 +814,7 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
         ),
         IconButton(
           tooltip: 'Hapus riwayat',
-          onPressed: () => _hapusTracer(tracer),
+          onPressed: onHapus,
           icon: const Icon(
             Icons.delete_outline,
             color: Colors.red,

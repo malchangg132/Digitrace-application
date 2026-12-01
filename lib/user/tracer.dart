@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'; 
 import 'package:digitrace/services/sesi.dart';
 import 'package:digitrace/services/tracer_service.dart';
 import 'package:digitrace/models/tracer_study.dart';
@@ -35,6 +36,8 @@ class TracerScreen extends StatefulWidget {
 
 class _TracerScreenState extends State<TracerScreen> {
   bool _isSaving = false;
+  bool _loadingAwal = true;  
+  bool _sudahAdaBiodata = false; 
 
   static const List<String> _fieldNames = [
     'ttl',
@@ -56,11 +59,14 @@ class _TracerScreenState extends State<TracerScreen> {
   ];
 
   List<String> get _requiredNames => [
-        'ttl',
-        'lulus',
-        'jurusan',
-        'hp',
-        'alamat',
+        // biodata cuma wajib kalau riwayat masih kosong
+        if (!_sudahAdaBiodata) ...[
+          'ttl',
+          'lulus',
+          'jurusan',
+          'hp',
+          'alamat',
+        ],
         if (_statusDipilih == 'Kuliah') ...[
           'pendidikan',
           'universitas',
@@ -88,6 +94,57 @@ class _TracerScreenState extends State<TracerScreen> {
 
   bool get _isComplete =>
       _requiredNames.every((n) => _c[n]!.text.trim().isNotEmpty);
+
+  @override
+  void initState() {
+    super.initState();
+    _cekDataLama(); // : cek data lama pas form dibuka
+  }
+
+  // : Fungsi cek data lama dan otomatis isi form
+  Future<void> _cekDataLama() async {
+    final sesi = Sesi.akun;
+    if (sesi == null) return;
+
+    try {
+      final data = await Supabase.instance.client
+          .from('alumni')
+          .select()
+          .eq('id_user', sesi.id)
+          .maybeSingle();
+
+      if (data != null) {
+        final ttl = data['tempattanggal_lahir']?.toString() ?? '';
+        final lulus = data['tahun_lulus']?.toString() ?? '';
+        final jurusan = data['jurusan']?.toString() ?? '';
+        final hp = data['no_hp']?.toString() ?? '';
+        final alamat = data['alamat_lengkap']?.toString() ?? '';
+
+        // kalau salah satu dari biodata sudah ada isinya, kita anggap sudah pernah isi
+        if (ttl.isNotEmpty || lulus.isNotEmpty || jurusan.isNotEmpty || hp.isNotEmpty || alamat.isNotEmpty) {
+          if (!mounted) return;
+          setState(() {
+            _sudahAdaBiodata = true;
+            // otomatis isi form dengan data lama
+            _c['ttl']!.text = ttl;
+            _c['lulus']!.text = lulus;
+            _c['jurusan']!.text = jurusan;
+            _jurusanDipilih = jurusan.isNotEmpty ? jurusan : null;
+            _c['hp']!.text = hp;
+            _c['alamat']!.text = alamat;
+          });
+        }
+      }
+    } catch (e) {
+      debugPrint('Gagal cek biodata lama: $e');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _loadingAwal = false;
+        });
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -118,8 +175,10 @@ class _TracerScreenState extends State<TracerScreen> {
     return null;
   }
 
-
   String? _hp(String? v) {
+    // kalau sudah ada biodata, tidak wajib diisi lagi
+    if (_sudahAdaBiodata && (v == null || v.trim().isEmpty)) return null; // <-- UBAH
+
     final r = _req(v, 'Nomor HP');
     if (r != null) return r;
 
@@ -186,57 +245,46 @@ class _TracerScreenState extends State<TracerScreen> {
     }
 
     // Data yang disimpan ke tabel tracer_study.
-    
-final tracer = TracerStudy(
-  idUser: sesi.id,
-
-  // Status utama alumni
-  statusAktif: _teks('status'),
-
-  // Data pendidikan
-  jenjangPendidikan:
-      _statusDipilih == 'Kuliah' ? _teks('pendidikan') : null,
-  statusPendidikan:
-      _statusDipilih == 'Kuliah' ? _teks('statusPendidikan') : null,
-  namaUniversitas:
-      _statusDipilih == 'Kuliah' ? _teks('universitas') : null,
-  programStudy:
-      _statusDipilih == 'Kuliah' ? _teks('prodi') : null,
-  tahunMasuk: _statusDipilih == 'Kuliah'
-      ? int.tryParse(_c['masuk']!.text.trim())
-      : null,
-
-  // Status pekerjaan atau keterangan lainnya
-  statusPekerjaan:
-      _statusDipilih == 'Bekerja' ||
-              _statusDipilih == 'Wirausaha' ||
-              _statusDipilih == 'Lainnya'
-          ? _teks('statusKerja')
+    final tracer = TracerStudy(
+      idUser: sesi.id,
+      statusAktif: _teks('status'),
+      jenjangPendidikan:
+          _statusDipilih == 'Kuliah' ? _teks('pendidikan') : null,
+      statusPendidikan:
+          _statusDipilih == 'Kuliah' ? _teks('statusPendidikan') : null,
+      namaUniversitas:
+          _statusDipilih == 'Kuliah' ? _teks('universitas') : null,
+      programStudy:
+          _statusDipilih == 'Kuliah' ? _teks('prodi') : null,
+      tahunMasuk: _statusDipilih == 'Kuliah'
+          ? int.tryParse(_c['masuk']!.text.trim())
           : null,
-
-  // Data pekerjaan
-  namaPerusahaan:
-      _statusDipilih == 'Bekerja' || _statusDipilih == 'Wirausaha'
-          ? _teks('perusahaan')
-          : null,
-  posisiJabatan:
-      _statusDipilih == 'Bekerja' || _statusDipilih == 'Wirausaha'
-          ? _teks('posisi')
-          : null,
-  bidangPekerjaan:
-      _statusDipilih == 'Bekerja' || _statusDipilih == 'Wirausaha'
-          ? _teks('bidang')
-          : null,
-  lokasiPekerjaan:
-      _statusDipilih == 'Bekerja' || _statusDipilih == 'Wirausaha'
-          ? _teks('lokasi')
-          : null,
-);
-
+      statusPekerjaan:
+          _statusDipilih == 'Bekerja' ||
+                  _statusDipilih == 'Wirausaha' ||
+                  _statusDipilih == 'Lainnya'
+              ? _teks('statusKerja')
+              : null,
+      namaPerusahaan:
+          _statusDipilih == 'Bekerja' || _statusDipilih == 'Wirausaha'
+              ? _teks('perusahaan')
+              : null,
+      posisiJabatan:
+          _statusDipilih == 'Bekerja' || _statusDipilih == 'Wirausaha'
+              ? _teks('posisi')
+              : null,
+      bidangPekerjaan:
+          _statusDipilih == 'Bekerja' || _statusDipilih == 'Wirausaha'
+              ? _teks('bidang')
+              : null,
+      lokasiPekerjaan:
+          _statusDipilih == 'Bekerja' || _statusDipilih == 'Wirausaha'
+              ? _teks('lokasi')
+              : null,
+    );
 
     // Data biodata yang disimpan ke tabel alumni.
     final biodata = {
-      
       'tempattanggal_lahir': _teks('ttl'),
       'tahun_lulus': int.tryParse(_c['lulus']!.text.trim()),
       'jurusan': _teks('jurusan'),
@@ -302,6 +350,9 @@ final tracer = TracerStudy(
     TextCapitalization cap = TextCapitalization.sentences,
     List<TextInputFormatter>? formatters,
   }) {
+    // kalau biodata sudah ada, jangan wajibin isi
+    bool isWajib = required && !(_sudahAdaBiodata && ['ttl', 'lulus', 'jurusan', 'hp', 'alamat'].contains(name)); // <-- UBAH
+
     return _Field(
       label: label,
       hint: hint,
@@ -311,7 +362,7 @@ final tracer = TracerStudy(
       keyboardType: keyboard,
       capitalization: cap,
       inputFormatters: formatters,
-      validator: validator ?? (required ? (v) => _req(v, label) : null),
+      validator: validator ?? (isWajib ? (v) => _req(v, label) : null),
     );
   }
 
@@ -319,6 +370,14 @@ final tracer = TracerStudy(
 
   @override
   Widget build(BuildContext context) {
+    // : kasih indikator loading pas ngecek data lama
+    if (_loadingAwal) {
+      return const Scaffold(
+        backgroundColor: Colors.white,
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -367,19 +426,22 @@ final tracer = TracerStudy(
 
                       _SectionCard(
                         children: [
-                          
                           _f(
                             'ttl',
                             'Tempat, Tanggal lahir',
                             'Contoh: Malang, 18 April 2009',
+                            required: !_sudahAdaBiodata, // <-- UBAH
                           ),
                           _gap(),
                           _f(
                             'lulus',
                             'Tahun Lulus',
                             '2023',
+                            required: !_sudahAdaBiodata, // <-- UBAH
                             keyboard: TextInputType.number,
-                            validator: (v) => _year(v, 'Tahun Lulus'),
+                            validator: (v) => _sudahAdaBiodata && (v == null || v.trim().isEmpty)
+                                ? null
+                                : _year(v, 'Tahun Lulus'), // <-- UBAH
                             formatters: [
                               FilteringTextInputFormatter.digitsOnly,
                               LengthLimitingTextInputFormatter(4),
@@ -417,8 +479,13 @@ final tracer = TracerStudy(
                                 borderRadius: BorderRadius.circular(10),
                               ),
                             ),
-                            validator: (value) =>
-                                value == null ? 'Jurusan wajib dipilih' : null,
+                            // validasi dropdown
+                            validator: (value) {
+                              if (!_sudahAdaBiodata && value == null) {
+                                return 'Jurusan wajib dipilih';
+                              }
+                              return null;
+                            },
                             items: const [
                               DropdownMenuItem(
                                 value: 'Mekatronika',
@@ -453,11 +520,11 @@ final tracer = TracerStudy(
 
                       _SectionCard(
                         children: [
-                         
                           _f(
                             'hp',
                             'Nomor HP',
                             'Contoh: 08238237257',
+                            required: !_sudahAdaBiodata, // <-- UBAH
                             keyboard: TextInputType.phone,
                             validator: _hp,
                             formatters: [
@@ -470,6 +537,7 @@ final tracer = TracerStudy(
                             'alamat',
                             'Alamat Lengkap',
                             'Contoh: Jl Melati gang V',
+                            required: !_sudahAdaBiodata, // <-- UBAH
                             cap: TextCapitalization.words,
                           ),
                         ],

@@ -108,7 +108,7 @@ class TracerService {
     //cek dulu apakah alumni ini sudah punya tracer study
     final lama = await ambil(tracer.idUser);
 
-    // gabungkan data lama dan baru supaya data yang lama tidak terhapus saat isi form berbeda
+    //  gabungkan data lama dan baru supaya data yang lama tidak terhapus
     TracerStudy gabungan = tracer;
     if (lama != null) {
       gabungan = TracerStudy(
@@ -128,23 +128,41 @@ class TracerService {
       );
     }
 
-    if (lama != null && lama.idTracer != null) {
-      // sudah ada, timpa data lama supaya tidak dobel
+    //  cek apakah ada perubahan data (biar history-nya nambah)
+    bool adaPerubahan = false;
+    if (lama != null) {
+      if (gabungan.statusAktif != lama.statusAktif ||
+          gabungan.jenjangPendidikan != lama.jenjangPendidikan ||
+          gabungan.statusPendidikan != lama.statusPendidikan ||
+          gabungan.namaUniversitas != lama.namaUniversitas ||
+          gabungan.programStudy != lama.programStudy ||
+          gabungan.tahunMasuk != lama.tahunMasuk ||
+          gabungan.statusPekerjaan != lama.statusPekerjaan ||
+          gabungan.namaPerusahaan != lama.namaPerusahaan ||
+          gabungan.posisiJabatan != lama.posisiJabatan ||
+          gabungan.bidangPekerjaan != lama.bidangPekerjaan ||
+          gabungan.lokasiPekerjaan != lama.lokasiPekerjaan) {
+        adaPerubahan = true;
+      }
+    }
+
+    if (lama != null && !adaPerubahan) {
+      // kalau datanya sama persis (nggak ada perubahan), cukup update aja biar ga dobel
       await _db
           .from('tracer_study')
-          .update(_dataTracer(gabungan)) //  pakai data gabungan
+          .update(_dataTracer(gabungan))
           .eq('id_tracer', lama.idTracer!)
           .eq('id_user', tracer.idUser);
     } else {
-      // belum ada, buat baru
+      // kalau belum ada data, ATAU ADA PERUBAHAN (misal naik pangkat) -> INSERT baris baru!
       await _db
           .from('tracer_study')
-          .insert(_dataTracer(tracer));
+          .insert(_dataTracer(gabungan));
     }
 
     final dataAlumni = {
       ...biodata,
-      ..._dataTracerAlumni(gabungan), //  pakai data gabungan
+      ..._dataTracerAlumni(gabungan), // pakai data gabungan terbaru
       'id_user': tracer.idUser,
     };
 

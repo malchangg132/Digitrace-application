@@ -707,40 +707,40 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
                         ),
                       ),
 
-                    ..._daftarRiwayat.map((tracer) {
-                      return Padding(
+                    // <-- UBAH: Pendidikan cuma nampilin 1 data (yang paling baru)
+                    if (_daftarRiwayat.isNotEmpty)
+                      Padding(
                         padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
                         child: _InfoCard(
                           icon: Icons.menu_book_outlined,
                           action: _aksiRiwayat(
-                            onEdit: () => _editPendidikan(tracer), 
-                            onHapus: () => _hapusPendidikan(tracer), 
+                            onEdit: () => _editPendidikan(_daftarRiwayat.first), 
+                            onHapus: () => _hapusPendidikan(_daftarRiwayat.first), 
                           ),
                           rows: [
                             (
                               'Jenjang pendidikan',
-                              _isi(tracer.jenjangPendidikan),
+                              _isi(_daftarRiwayat.first.jenjangPendidikan),
                             ),
                             (
                               'Status Pendidikan',
-                              _isi(tracer.statusPendidikan),
+                              _isi(_daftarRiwayat.first.statusPendidikan),
                             ),
                             (
                               'Nama Universitas',
-                              _isi(tracer.namaUniversitas),
+                              _isi(_daftarRiwayat.first.namaUniversitas),
                             ),
                             (
                               'Program Studi',
-                              _isi(tracer.programStudy),
+                              _isi(_daftarRiwayat.first.programStudy),
                             ),
                             (
                               'Tahun Masuk',
-                              _isi(tracer.tahunMasuk?.toString()),
+                              _isi(_daftarRiwayat.first.tahunMasuk?.toString()),
                             ),
                           ],
                         ),
-                      );
-                    }),
+                      ),
 
                     // RIWAYAT PEKERJAAN
                     const SizedBox(height: 30),

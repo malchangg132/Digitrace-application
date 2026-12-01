@@ -55,6 +55,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     try {
       final tracer = await TracerService().ambil(akun.id);
+      final progress = await TracerService().hitungProgress(akun.id); 
       if (!mounted) return;
       setState(() {
         _nama = akun.nama;
@@ -69,11 +70,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     tracer.posisiJabatan!,
                 ]
               : ['Belum Bekerja'];
-          _progress = 1.0;
-        } else {
-          // belum pernah isi tracer study
-          _progress = 0.25;
+          // _progress = 1.0 dihapus 
         }
+        // persen dihitung dari bagian yang sudah terisi, alumni baru 0% 
+        _progress = progress;
       });
     } catch (e) {
       debugPrint('Gagal ambil data dashboard: $e');
@@ -93,7 +93,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => NotifikasiScreen(items: widget.notifs), // <-- UBAH
+        builder: (_) => NotifikasiScreen(items: widget.notifs), 
       ),
     );
     if (!mounted) return;
@@ -365,7 +365,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   // notifikasi dan update
   Widget _buildNotifikasi() {
-    final preview = widget.notifs.take(2).toList(); // <-- UBAH
+    final preview = widget.notifs.take(2).toList(); 
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
@@ -585,7 +585,7 @@ class _InfoCard extends StatelessWidget {
 }
 
 class _NotifTile extends StatelessWidget {
-  final NotifData item; // <-- UBAH
+  final NotifData item; 
   final VoidCallback? onTap;
 
   const _NotifTile({required this.item, this.onTap});

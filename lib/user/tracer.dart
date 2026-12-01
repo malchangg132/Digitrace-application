@@ -65,7 +65,7 @@ class _TracerScreenState extends State<TracerScreen> {
         'email',
         'hp',
         'alamat',
-        'status',
+        // 'status' dihapus, status tidak wajib
         if (_statusDipilih == 'Kuliah') ...[
           'pendidikan',
           'universitas',
@@ -79,6 +79,7 @@ class _TracerScreenState extends State<TracerScreen> {
   AutovalidateMode _autovalidate = AutovalidateMode.disabled;
 
   String? _statusDipilih;
+  String? _statusPendidikanDipilih; 
 
   final Map<String, TextEditingController> _c = {
     for (final n in _fieldNames) n: TextEditingController(),
@@ -463,8 +464,7 @@ final tracer = TracerStudy(
                             borderRadius: BorderRadius.circular(10),
                           ),
                         ),
-                        validator: (value) =>
-                            value == null ? 'Status wajib dipilih' : null,
+                        
                         items: const [
                           DropdownMenuItem(
                             value: 'Bekerja',
@@ -530,11 +530,55 @@ final tracer = TracerStudy(
                               ],
                             ),
                             _gap(),
-                            _f(
-                              'statusPendidikan',
+
+                            // status pendidikan jadi dropdown 
+                            const Text(
                               'Status Pendidikan',
-                              'Contoh: Aktif, Cuti, Sudah Lulus',
-                              required: false,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: Color(0xFF2F5A8A),
+                                height: 1.2,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            DropdownButtonFormField<String>(
+                              key: _k['statusPendidikan'],
+                              initialValue: _statusPendidikanDipilih,
+                              decoration: InputDecoration(
+                                hintText: 'Pilih Status Pendidikan',
+                                hintStyle: const TextStyle(
+                                  fontSize: 10,
+                                  color: Color(0xFFB4BAC5),
+                                ),
+                                isDense: true,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 14,
+                                ),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                              items: const [
+                                DropdownMenuItem(
+                                  value: 'Aktif',
+                                  child: Text('Aktif'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'Cuti',
+                                  child: Text('Cuti'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'Sudah Lulus',
+                                  child: Text('Sudah Lulus'),
+                                ),
+                              ],
+                              onChanged: (value) {
+                                setState(() {
+                                  _statusPendidikanDipilih = value;
+                                  _c['statusPendidikan']!.text = value ?? '';
+                                });
+                              },
                             ),
                           ],
                         ),

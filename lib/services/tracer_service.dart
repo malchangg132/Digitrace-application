@@ -30,7 +30,7 @@ class TracerService {
     return data.map((item) => TracerStudy.fromJson(item)).toList();
   }
 
-  // hitung persen perjalanan alumni (0.0 sampai 1.0), tiap bagian 25%  // <-- BARU
+  // hitung persen perjalanan alumni (0.0 sampai 1.0), ada 3 bagian sama rata 
   Future<double> hitungProgress(int idUser) async {
     final data = await _db
         .from('alumni')
@@ -45,26 +45,26 @@ class TracerService {
     bool isi(String kolom) =>
         (data[kolom] ?? '').toString().trim().isNotEmpty;
 
-    double hasil = 0;
+    int bagian = 0; 
 
-    //data diri
-    if (isi('tempattanggal_lahir') && isi('tahun_lulus') && isi('jurusan')) {
-      hasil += 0.25;
+    //bagian 1: biodata (data diri + kontak & alamat) 
+    if (isi('tempattanggal_lahir') &&
+        isi('tahun_lulus') &&
+        isi('jurusan') &&
+        isi('no_hp') &&
+        isi('alamat_lengkap')) {
+      bagian++;
     }
-    //kontak dan alamat
-    if (isi('no_hp') && isi('alamat_lengkap')) {
-      hasil += 0.25;
-    }
-    //data pekerjaan
+    //bagian 2: data pekerjaan
     if (isi('nama_perusahaan')) {
-      hasil += 0.25;
+      bagian++;
     }
-    //data pendidikan
+    //bagian 3: data pendidikan
     if (isi('nama_universitas')) {
-      hasil += 0.25;
+      bagian++;
     }
 
-    return hasil;
+    return bagian / 3; 
   }
 
   // Data yang disimpan ke tabel tracer_study

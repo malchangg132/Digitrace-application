@@ -229,7 +229,7 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
             children: [
               _field(status, 'Status Alumni'),
               _field(jenjang, 'Jenjang pendidikan'),
-              _field(statusPendidikan, 'Status Pendidikan'),
+              _dropdownStatusPendidikan(statusPendidikan), 
               _field(universitas, 'Nama universitas'),
               _field(prodi, 'Program studi'),
               _field(tahunMasuk, 'Tahun masuk'),
@@ -389,6 +389,35 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
           labelText: label,
           border: const OutlineInputBorder(),
         ),
+      ),
+    );
+  }
+
+  // DROPDOWN STATUS PENDIDIKAN DI DIALOG
+  Widget _dropdownStatusPendidikan(TextEditingController controller) {
+    const pilihan = ['Aktif', 'Cuti', 'Sudah Lulus'];
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: DropdownButtonFormField<String>(
+        // kalau isi lama tidak ada di pilihan, dropdown dikosongkan dulu
+        initialValue:
+            pilihan.contains(controller.text) ? controller.text : null,
+        decoration: const InputDecoration(
+          labelText: 'Status Pendidikan',
+          border: OutlineInputBorder(),
+        ),
+        items: const [
+          DropdownMenuItem(value: 'Aktif', child: Text('Aktif')),
+          DropdownMenuItem(value: 'Cuti', child: Text('Cuti')),
+          DropdownMenuItem(
+            value: 'Sudah Lulus',
+            child: Text('Sudah Lulus'),
+          ),
+        ],
+        onChanged: (value) {
+          controller.text = value ?? '';
+        },
       ),
     );
   }

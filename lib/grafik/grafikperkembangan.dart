@@ -15,11 +15,12 @@ class _GrafikState extends State<Grafik> {
 
   static const status = ['Bekerja', 'Kuliah', 'Wirausaha', 'Lainnya'];
   static const label = ['Bekerja', 'Kuliah', 'Berwirausaha', 'Lainnya'];
+  // warna mencolok
   static const warna = [
-    Color(0xFFFFC107), 
-    Color(0xFFE53935), 
-    Color(0xFF43A047), 
-    Color(0xFF1E88E5),
+    Color(0xFFFFC107), // Bekerja
+    Color(0xFFE53935), // Kuliah
+    Color(0xFF43A047), // Berwirausaha
+    Color(0xFF1E88E5), // Lainnya
   ];
   static const garis = Color(0xFF8FA8C8);
 
@@ -61,80 +62,90 @@ class _GrafikState extends State<Grafik> {
         final data = snapshot.data ?? [0, 0, 0, 0];
         final total = data.fold<int>(0, (a, b) => a + b);
 
-        return Row(
-          children: [
-            // Donut
-            SizedBox(
-              height: 140,
-              width: 140,
-              child: PieChart(
-                PieChartData(
-                  centerSpaceRadius: 36,
-                  sectionsSpace: 0,
-                  sections: total == 0
-                      ? [
-                          PieChartSectionData(
-                            value: 1,
-                            color: Colors.grey.shade200,
-                            title: '',
-                            radius: 28,
-                          ),
-                        ]
-                      : List.generate(data.length, (i) {
-                          return PieChartSectionData(
-                            value: data[i].toDouble(),
-                            color: warna[i],
-                            title: '', // hilangkan tulisan angka di irisan
-                            radius: 28,
-                            borderSide:
-                                const BorderSide(color: garis, width: 0.8),
-                          );
-                        }),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-
-            // Legenda (memakai sisa lebar layar)
-            Expanded(
-              child: Column(
-                children: List.generate(data.length, (i) {
-                  final persen = total == 0 ? 0.0 : data[i] / total * 100;
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 12,
-                          height: 12,
-                          decoration: BoxDecoration(
-                            color: warna[i],
-                            border: Border.all(color: garis),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            label[i],
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                        ),
-                        Text('${data[i]}',
-                            style: const TextStyle(fontSize: 12)),
-                        const SizedBox(width: 6),
-                        Text(
-                          '${persen.toStringAsFixed(1)}%',
-                          style: const TextStyle(
-                              fontSize: 12, fontWeight: FontWeight.bold),
-                        ),
-                      ],
+        // Align + Row: donut dan legenda sejajar di tengah, bersebelahan
+        return Align(
+          alignment: Alignment.center,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 380),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                // Donut
+                SizedBox(
+                  height: 140,
+                  width: 140,
+                  child: PieChart(
+                    PieChartData(
+                      centerSpaceRadius: 36,
+                      sectionsSpace: 0,
+                      sections: total == 0
+                          ? [
+                              PieChartSectionData(
+                                value: 1,
+                                color: Colors.grey.shade200,
+                                title: '',
+                                radius: 28,
+                              ),
+                            ]
+                          : List.generate(data.length, (i) {
+                              return PieChartSectionData(
+                                value: data[i].toDouble(),
+                                color: warna[i],
+                                title: '',
+                                radius: 28,
+                                borderSide:
+                                    const BorderSide(color: garis, width: 0.8),
+                              );
+                            }),
                     ),
-                  );
-                }),
-              ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+
+                // Legenda: tepat di sebelah donut, rata tengah vertikal
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(data.length, (i) {
+                      final persen = total == 0 ? 0.0 : data[i] / total * 100;
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 12,
+                              height: 12,
+                              decoration: BoxDecoration(
+                                color: warna[i],
+                                border: Border.all(color: garis),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                label[i],
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                            ),
+                            Text('${data[i]}',
+                                style: const TextStyle(fontSize: 12)),
+                            const SizedBox(width: 6),
+                            Text(
+                              '${persen.toStringAsFixed(1)}%',
+                              style: const TextStyle(
+                                  fontSize: 12, fontWeight: FontWeight.bold),
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         );
       },
     );

@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:digitrace/services/sesi.dart';
@@ -37,11 +38,9 @@ class _TracerScreenState extends State<TracerScreen> {
   bool _isSaving = false;
 
   static const List<String> _fieldNames = [
-    'nama',
     'ttl',
     'lulus',
     'jurusan',
-    'email',
     'hp',
     'alamat',
     'status',
@@ -58,11 +57,9 @@ class _TracerScreenState extends State<TracerScreen> {
   ];
 
   List<String> get _requiredNames => [
-        'nama',
         'ttl',
         'lulus',
         'jurusan',
-        'email',
         'hp',
         'alamat',
         // 'status' dihapus, status tidak wajib
@@ -116,18 +113,6 @@ class _TracerScreenState extends State<TracerScreen> {
 
     if (y == null || t.length != 4 || y < 1980 || y > 2100) {
       return 'Tahun tidak valid';
-    }
-
-    return null;
-  }
-
-  String? _email(String? v) {
-    final r = _req(v, 'Email');
-    if (r != null) return r;
-
-    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
-        .hasMatch(v!.trim())) {
-      return 'Format email tidak valid';
     }
 
     return null;
@@ -250,7 +235,6 @@ final tracer = TracerStudy(
 
     // Data biodata yang disimpan ke tabel alumni.
     final biodata = {
-      
       'tempattanggal_lahir': _teks('ttl'),
       'tahun_lulus': int.tryParse(_c['lulus']!.text.trim()),
       'jurusan': _teks('jurusan'),
@@ -382,13 +366,6 @@ final tracer = TracerStudy(
                       _SectionCard(
                         children: [
                           _f(
-                            'nama',
-                            'Nama Lengkap',
-                            'Contoh: Suendah Inarti Pratama',
-                            cap: TextCapitalization.words,
-                          ),
-                          _gap(),
-                          _f(
                             'ttl',
                             'Tempat, Tanggal lahir',
                             'Contoh: Malang, 18 April 2009',
@@ -421,15 +398,6 @@ final tracer = TracerStudy(
 
                       _SectionCard(
                         children: [
-                          _f(
-                            'email',
-                            'Email',
-                            'Contoh: endah123@gmail.com',
-                            keyboard: TextInputType.emailAddress,
-                            cap: TextCapitalization.none,
-                            validator: _email,
-                          ),
-                          _gap(),
                           _f(
                             'hp',
                             'Nomor HP',

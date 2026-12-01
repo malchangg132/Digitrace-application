@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'dash_admin.dart';
 import 'data_alumni.dart';
 import 'profil_admin.dart'; 
+import 'buat_akun.dart';
 import 'laporan.dart';
 
 class Bottombar extends StatefulWidget {
@@ -46,6 +47,10 @@ class _BottombarState extends State<Bottombar> {
           label: 'laporan',
         ),
         BottomNavigationBarItem(
+          icon: Icon(Icons.person_add_alt_1),
+          label: 'Buat Akun',
+        ),
+        BottomNavigationBarItem(
           icon: Icon(Icons.person),
           label: 'Profil',
         ),
@@ -73,6 +78,7 @@ class _NavigasiAdminState extends State<NavigasiAdmin> {
       },
     ),
     const Laporan(),
+    const BuatAkunScreen(),
     const ProfilAdmin(), 
   ];
 

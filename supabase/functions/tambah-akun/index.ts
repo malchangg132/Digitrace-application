@@ -125,7 +125,7 @@ Deno.serve(async (req) => {
     } else {
       const result = await adminDb.from("guru").insert({
         nama_guru: nama.trim(),
-        Email_guru: email.trim(),
+        email_guru: email.trim(),
         NIP: nip.trim(),
         jabatan: jabatan.trim(),
         auth_user_id: authUserId,

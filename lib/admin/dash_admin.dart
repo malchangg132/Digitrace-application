@@ -4,7 +4,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../grafik/grafikperkembangan.dart';
 
 class DashAdmin extends StatefulWidget {
-  const DashAdmin({super.key});
+  final ValueChanged<String> onBukaDataAlumni;
+  final VoidCallback onBukaDataGuru;
+
+  const DashAdmin({
+    super.key,
+    required this.onBukaDataAlumni,
+    required this.onBukaDataGuru,
+  });
 
   @override
   State<DashAdmin> createState() => _DashAdminState();
@@ -23,9 +30,9 @@ class _DashAdminState extends State<DashAdmin> {
 
   // Mengambil statistik dashboard
   Future<Map<String, int>> _ambilStatistik() async {
-final guruData = await supabase
-    .from('guru')
-    .select('NIP');
+    final guruData = await supabase
+        .from('guru')
+        .select('NIP');
 
     final totalData = await supabase
         .from('user')
@@ -72,28 +79,40 @@ final guruData = await supabase
   }
 
   // Statistik utama
-  Widget _statistikItem(String judul, int jumlah) {
-    return Column(
-      children: [
-        Text(
-          judul,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 13,
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-          ),
+  Widget _statistikItem(
+    String judul,
+    int jumlah,
+    VoidCallback onTap,
+  ) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.all(5),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              judul,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 13,
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '$jumlah',
+              style: const TextStyle(
+                fontSize: 23,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 8),
-        Text(
-          '$jumlah',
-          style: const TextStyle(
-            fontSize: 23,
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-          ),
-        ),
-      ],
+      ),
     );
   }
 
@@ -112,41 +131,46 @@ final guruData = await supabase
     int jumlah,
     String judul,
     Color warna,
+    VoidCallback onTap,
   ) {
-    return Container(
-      height: 110,
-      decoration: BoxDecoration(
-        color: warna,
-        borderRadius: BorderRadius.circular(15),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              icon,
-              size: 25,
-              color: const Color(0xFF28527A),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '$jumlah',
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF28527A),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(15),
+      child: Container(
+        height: 110,
+        decoration: BoxDecoration(
+          color: warna,
+          borderRadius: BorderRadius.circular(15),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                icon,
+                size: 25,
+                color: const Color(0xFF28527A),
               ),
-            ),
-            Text(
-              judul,
-              style: const TextStyle(
-                fontSize: 12,
-                color: Color(0xFF28527A),
+              const SizedBox(height: 8),
+              Text(
+                '$jumlah',
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF28527A),
+                ),
               ),
-            ),
-          ],
+              Text(
+                judul,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFF28527A),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -229,7 +253,10 @@ final guruData = await supabase
                   children: [
                     // Kartu statistik utama
                     Container(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 15,
+                        horizontal: 8,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFF28527A),
                         borderRadius: BorderRadius.circular(15),
@@ -240,6 +267,7 @@ final guruData = await supabase
                             child: _statistikItem(
                               'Total Guru',
                               data['guru']!,
+                              widget.onBukaDataGuru,
                             ),
                           ),
                           _garisPemisah(),
@@ -247,6 +275,7 @@ final guruData = await supabase
                             child: _statistikItem(
                               'Total Alumni',
                               data['total']!,
+                              () => widget.onBukaDataAlumni('Semua'),
                             ),
                           ),
                           _garisPemisah(),
@@ -254,6 +283,9 @@ final guruData = await supabase
                             child: _statistikItem(
                               'Sudah Mengisi',
                               data['sudah']!,
+                              () => widget.onBukaDataAlumni(
+                                'Sudah Mengisi',
+                              ),
                             ),
                           ),
                           _garisPemisah(),
@@ -261,6 +293,9 @@ final guruData = await supabase
                             child: _statistikItem(
                               'Belum Mengisi',
                               data['belum']!,
+                              () => widget.onBukaDataAlumni(
+                                'Belum Mengisi',
+                              ),
                             ),
                           ),
                         ],
@@ -277,7 +312,10 @@ final guruData = await supabase
                             Icons.work,
                             data['bekerja']!,
                             'Bekerja',
-                            const Color.fromARGB(255, 163, 202, 238),
+                            const Color.fromARGB(
+                              255, 163, 202, 238,
+                            ),
+                            () => widget.onBukaDataAlumni('Bekerja'),
                           ),
                         ),
                         const SizedBox(width: 15),
@@ -286,7 +324,10 @@ final guruData = await supabase
                             Icons.school,
                             data['kuliah']!,
                             'Kuliah',
-                            const Color.fromARGB(255, 246, 244, 217),
+                            const Color.fromARGB(
+                              255, 246, 244, 217,
+                            ),
+                            () => widget.onBukaDataAlumni('Kuliah'),
                           ),
                         ),
                       ],
@@ -302,7 +343,10 @@ final guruData = await supabase
                             Icons.business,
                             data['wirausaha']!,
                             'Berwirausaha',
-                            const Color.fromARGB(255, 201, 231, 206),
+                            const Color.fromARGB(
+                              255, 201, 231, 206,
+                            ),
+                            () => widget.onBukaDataAlumni('Wirausaha'),
                           ),
                         ),
                         const SizedBox(width: 15),
@@ -311,7 +355,10 @@ final guruData = await supabase
                             Icons.more_horiz,
                             data['lainnya']!,
                             'Lainnya',
-                            const Color.fromARGB(255, 129, 166, 210),
+                            const Color.fromARGB(
+                              255, 129, 166, 210,
+                            ),
+                            () => widget.onBukaDataAlumni('Lainnya'),
                           ),
                         ),
                       ],
@@ -339,7 +386,9 @@ final guruData = await supabase
               height: 250,
               width: double.infinity,
               decoration: BoxDecoration(
-                color: const Color.fromARGB(255, 213, 239, 255),
+                color: const Color.fromARGB(
+                  255, 213, 239, 255,
+                ),
                 borderRadius: BorderRadius.circular(15),
                 border: Border.all(
                   color: Colors.grey.shade300,

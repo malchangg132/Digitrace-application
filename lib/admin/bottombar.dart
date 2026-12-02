@@ -1,7 +1,9 @@
+
 import 'package:flutter/material.dart';
 import 'dash_admin.dart';
 import 'data_alumni.dart';
-import 'profil_admin.dart'; 
+import 'data_guru.dart';
+import 'profil_admin.dart';
 import 'buat_akun.dart';
 import 'laporan.dart';
 
@@ -23,16 +25,12 @@ class _BottombarState extends State<Bottombar> {
   @override
   Widget build(BuildContext context) {
     return BottomNavigationBar(
-      //mengatur menu yang aktif
       currentIndex: widget.selectedIndex,
       onTap: widget.onTap,
-      
-      //pengaturan tampilan button
       type: BottomNavigationBarType.fixed,
-      selectedItemColor: const  Color(0xFF28527A),
+      selectedItemColor: const Color(0xFF28527A),
       unselectedItemColor: const Color.fromARGB(255, 169, 172, 173),
       showUnselectedLabels: true,
-
       items: const [
         BottomNavigationBarItem(
           icon: Icon(Icons.home),
@@ -44,7 +42,7 @@ class _BottombarState extends State<Bottombar> {
         ),
         BottomNavigationBarItem(
           icon: Icon(Icons.assignment),
-          label: 'laporan',
+          label: 'Laporan',
         ),
         BottomNavigationBarItem(
           icon: Icon(Icons.person_add_alt_1),
@@ -68,31 +66,64 @@ class NavigasiAdmin extends StatefulWidget {
 
 class _NavigasiAdminState extends State<NavigasiAdmin> {
   int _selectedIndex = 0;
-  late final List<Widget> _pages = [ 
-    DashAdmin(),
-    DataAlumni( 
-      onBack: () {
+  String _filterAlumni = 'Semua';
+
+  bool _tampilkanDataGuru = false;
+
+  List<Widget> get _pages => [
+    DashAdmin(
+      onBukaDataAlumni: (filter) {
         setState(() {
-          _selectedIndex = 0; //kembali ke beranda
+          _filterAlumni = filter;
+          _tampilkanDataGuru = false;
+          _selectedIndex = 1;
+        });
+      },
+      onBukaDataGuru: () {
+        setState(() {
+          _tampilkanDataGuru = true;
         });
       },
     ),
+
+    DataAlumni(
+      key: ValueKey(_filterAlumni),
+      initialFilter: _filterAlumni,
+      onBack: () {
+        setState(() {
+          _selectedIndex = 0;
+        });
+      },
+    ),
+
     const Laporan(),
     const BuatAkunScreen(),
-    const ProfilAdmin(), 
+    const ProfilAdmin(),
   ];
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: _pages[_selectedIndex],
-        bottomNavigationBar: Bottombar(
-          selectedIndex: _selectedIndex,
-           onTap: (index) {
-            setState(() {
-              _selectedIndex = index;
-            });
-           })
+      body: _tampilkanDataGuru
+          ? DataGuru(
+              onBack: () {
+                setState(() {
+                  _tampilkanDataGuru = false;
+                  _selectedIndex = 0;
+                });
+              },
+            )
+          : _pages[_selectedIndex],
+
+      bottomNavigationBar: Bottombar(
+        selectedIndex: _selectedIndex,
+        onTap: (index) {
+          setState(() {
+            _selectedIndex = index;
+            _tampilkanDataGuru = false;
+          });
+        },
+      ),
     );
   }
 }

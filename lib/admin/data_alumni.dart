@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -5,10 +6,12 @@ import 'detail_alumni.dart';
 
 class DataAlumni extends StatefulWidget {
   final VoidCallback onBack;
+  final String initialFilter;
 
   const DataAlumni({
     Key? key,
     required this.onBack,
+    this.initialFilter = 'Semua',
   }) : super(key: key);
 
   @override
@@ -23,7 +26,7 @@ class _DataAlumniState extends State<DataAlumni> {
   final TextEditingController _searchController =
       TextEditingController();
 
-  String _selectedFilter = 'Semua';
+  late String _selectedFilter;
 
   bool _isLoading = true;
 
@@ -31,8 +34,10 @@ class _DataAlumniState extends State<DataAlumni> {
   int _halamanAktif = 1;
   final int _jumlahPerHalaman = 10;
 
-  // Mengambil seluruh akun user dan biodata alumni
+  // Mengambil seluruh akun user, biodata alumni,
+  // dan memeriksa riwayat tracer study.
   Future<List<Map<String, dynamic>>> _ambilDataAlumni() async {
+    // Mengambil data user dan biodata alumni
     final data = await supabase.from('user').select('''
       id_user,
       nama_user,
@@ -56,6 +61,16 @@ class _DataAlumniState extends State<DataAlumni> {
       )
     ''');
 
+    // Mengambil semua id_user yang memiliki riwayat tracer
+    final tracerData = await supabase
+        .from('tracer_study')
+        .select('id_user');
+
+    // Menyimpan id_user ke dalam Set agar mudah diperiksa
+    final idSudahMengisi = tracerData
+        .map((item) => item['id_user'])
+        .toSet();
+
     return data.map((item) {
       final rawAlumni = item['alumni'];
 
@@ -67,9 +82,14 @@ class _DataAlumniState extends State<DataAlumni> {
         biodata = Map<String, dynamic>.from(rawAlumni);
       }
 
+      // Pemeriksaan berdasarkan tabel tracer_study
+      final sudahMengisi =
+          idSudahMengisi.contains(item['id_user']);
+
       return {
         ...biodata,
         'id_user': item['id_user'],
+        'sudah_mengisi': sudahMengisi,
         'user': {
           'nama_user': item['nama_user'],
           'status_user': item['status_user'],
@@ -101,6 +121,7 @@ class _DataAlumniState extends State<DataAlumni> {
       for (final alumni in data) {
         debugPrint(
           'Nama: ${alumni['user']?['nama_user']} '
+          '| Sudah mengisi: ${alumni['sudah_mengisi']} '
           '| Status: ${alumni['status_aktif']}',
         );
       }
@@ -121,17 +142,21 @@ class _DataAlumniState extends State<DataAlumni> {
       return dataAlumni;
     }
 
+    if (_selectedFilter == 'Sudah Mengisi') {
+      return dataAlumni.where((alumni) {
+        return alumni['sudah_mengisi'] == true;
+      }).toList();
+    }
+
+    if (_selectedFilter == 'Belum Mengisi') {
+      return dataAlumni.where((alumni) {
+        return alumni['sudah_mengisi'] == false;
+      }).toList();
+    }
+
     if (_selectedFilter == 'Lainnya') {
       return dataAlumni.where((alumni) {
-        final status = alumni['status_aktif']?.toString();
-
-        return status == null ||
-            status.isEmpty ||
-            ![
-              'Bekerja',
-              'Kuliah',
-              'Wirausaha',
-            ].contains(status);
+        return alumni['status_aktif'] == 'Lainnya';
       }).toList();
     }
 
@@ -245,6 +270,7 @@ class _DataAlumniState extends State<DataAlumni> {
   @override
   void initState() {
     super.initState();
+    _selectedFilter = widget.initialFilter;
     _cekData();
   }
 
@@ -316,6 +342,10 @@ class _DataAlumniState extends State<DataAlumni> {
             ),
             child: Row(
               children: [
+                _filterItem('Sudah Mengisi'),
+                const SizedBox(width: 8),
+                _filterItem('Belum Mengisi'),
+                const SizedBox(width: 8),
                 _filterItem('Semua'),
                 const SizedBox(width: 8),
                 _filterItem('Bekerja'),
@@ -384,14 +414,22 @@ class _DataAlumniState extends State<DataAlumni> {
                               borderRadius:
                                   BorderRadius.circular(10),
                               onTap: () async {
-                                final hasil = await Navigator.push<bool> (
-                                  context, MaterialPageRoute(builder: (context) => DetailAlumni(alumni: alumni,),)
+                                final hasil =
+                                    await Navigator.push<bool>(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) =>
+                                        DetailAlumni(
+                                      alumni: alumni,
+                                    ),
+                                  ),
                                 );
 
                                 if (hasil == true && mounted) {
                                   setState(() {
                                     _halamanAktif = 1;
                                   });
+
                                   await _cekData();
                                 }
                               },
@@ -416,6 +454,7 @@ class _DataAlumniState extends State<DataAlumni> {
                                         color: Colors.black,
                                       ),
                                     ),
+
                                     const SizedBox(width: 12),
 
                                     Expanded(
